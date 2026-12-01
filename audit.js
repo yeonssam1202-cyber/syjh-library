@@ -21,10 +21,20 @@ window.whenAuthed.then(function (me) {
     if (!(await Unsaved.confirmLeave())) return;      // 저장 안 한 내용이 있으면 한 번 물어봐요
     history.pushState(null, '', 'audit.html' + (search || '')); route(); window.scrollTo(0, 0);
   }
-  window.addEventListener('popstate', route);
+  // 휴대폰 "뒤로 가기"도 "← 목록"처럼, 저장 안 한 내용이 있으면 한 번 물어봐요
+  var here = location.href, asking = false;
+  window.addEventListener('popstate', async function () {
+    if (asking) return;
+    asking = true;
+    var ok = await Unsaved.confirmLeave();
+    asking = false;
+    if (!ok) { history.pushState(null, '', here); return; }        // 계속 쓰기: 주소를 작성 화면으로 되돌려요
+    route();
+  });
   async function route() {
     U.notice();
     Unsaved.clear();
+    here = location.href;
     app.textContent = ''; app.appendChild(loadingBox());
     var p = new URLSearchParams(location.search);
     try {
@@ -147,6 +157,8 @@ window.whenAuthed.then(function (me) {
           sel.onchange = function () { ck.result = sel.value; d.checks[e.id] = ck; };
           var inp = h('input', { type: 'text', maxlength: '300', placeholder: '의견 (선택)' }); inp.value = ck.note || '';
           inp.oninput = function () { ck.note = inp.value; d.checks[e.id] = ck; };
+          var what = U.fmtDate(e.date) + ' ' + e.item + ' ' + U.won(e.amount);      // 화면 읽기 프로그램이 어느 지출의 칸인지 알 수 있게
+          sel.setAttribute('aria-label', what + ' 감사 점검 결과'); inp.setAttribute('aria-label', what + ' 감사 의견');
           res = sel; note = inp;
         } else { res = h('span', { class: ck.result === '적정' ? 'okmark' : 'over', text: ck.result }); note = document.createTextNode(ck.note || ''); }
         return h('tr', null, h('td', { text: U.fmtDate(e.date) }), h('td', { text: e.item }),
@@ -161,7 +173,13 @@ window.whenAuthed.then(function (me) {
   function showEditor(d) {
     document.title = (d.id ? '감사 보고서 수정' : '새 감사 보고서') + ' · 작은도서관 운영위원회';
     app.textContent = '';
-    function field(label, input, hint) { return h('div', null, h('label', { class: 'l', text: label }), input, hint ? h('div', { class: 'hint', text: hint }) : null); }
+    var fieldNo = 0;
+    function field(label, input, hint) {       // 이름표를 누르면 해당 칸이 선택되고, 화면 읽기 프로그램도 이름을 읽어요
+      var l = h('label', { class: 'l', text: label });
+      if (!input.id) input.id = 'af-' + (++fieldNo);
+      l.htmlFor = input.id;
+      return h('div', null, l, input, hint ? h('div', { class: 'hint', text: hint }) : null);
+    }
     function text(key, type, extra) { var i = h('input', Object.assign({ type: type || 'text' }, extra || {})); i.value = d[key] == null ? '' : d[key]; i.oninput = function () { d[key] = i.value; }; return i; }
     function area(key, rows, ph) { var t = h('textarea', { rows: rows, placeholder: ph || '', style: 'min-height:' + (rows * 24) + 'px' }); t.value = d[key] || ''; t.oninput = function () { d[key] = t.value; }; return t; }
 

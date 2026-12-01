@@ -182,7 +182,7 @@ window.whenAuthed.then(async function (me) {
       document.getElementById('c-del').style.display = c ? '' : 'none';
       cdlg.showModal();
     }
-    document.getElementById('c-cancel').onclick = function () { cdlg.close(); };
+    guardDialog(cdlg, document.getElementById('c-cancel'));
     document.getElementById('c-form').onsubmit = async function (ev) {
       ev.preventDefault();
       var f = { title: document.getElementById('c-title').value.trim(), category: document.getElementById('c-cat').value, item_date: document.getElementById('c-date').value,
@@ -327,7 +327,7 @@ window.whenAuthed.then(async function (me) {
       var unreadIds = {}; unreadList().forEach(function (n) { unreadIds[n.id] = true; });
       if (!D.notices.list.length) nb.appendChild(h('div', { class: 'hint', text: '아직 공지가 없어요.' }));
       D.notices.list.slice(0, 4).forEach(function (n) {
-        nb.appendChild(h('div', { class: 'row' }, h('a', { href: 'notices.html', style: 'color:inherit;text-decoration:none' },
+        nb.appendChild(h('div', { class: 'row' }, h('a', { href: 'notices.html?id=' + encodeURIComponent(n.id), style: 'color:inherit;text-decoration:none' },
           h('div', { class: 't' }, n.pinned ? h('span', { class: 'badge gold', style: 'margin-right:6px', text: '고정' }) : null, n.title, unreadIds[n.id] ? h('span', { class: 'nbadge', text: '새 글' }) : null),
           h('div', { class: 's', text: (n.created_by_name || '') + ' · ' + md(n.created_at.slice(0, 10)) }))));
       });

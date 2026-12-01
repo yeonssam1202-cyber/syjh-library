@@ -32,7 +32,7 @@ window.UI = (function () {
     if (/duplicate key|unique/i.test(m)) return '이미 있는 항목이에요.';
     if (/violates check constraint/i.test(m)) return '입력한 값이 허용 범위를 벗어났어요. 내용을 다시 확인해 주세요.';
     if (/foreign key/i.test(m)) return '다른 기록과 연결돼 있어서 지울 수 없어요.';
-    return m;
+    return window.plainError ? window.plainError(e) : m;
   }
   function fail(e) { notice('err', friendly(e)); }
   function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }

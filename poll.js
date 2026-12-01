@@ -138,7 +138,7 @@ window.whenAuthed.then(function (me) {
     dlg.showModal();
   }
   $('p-add').onclick = function () { if (cands.children.length >= 10) { sayBox('후보 날짜는 최대 10개예요.'); return; } cands.appendChild(candRow()); };
-  $('p-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('p-cancel'));
   $('form').onsubmit = async function (ev) {
     ev.preventDefault();
     var list = Array.prototype.map.call(cands.children, function (r) { return r._get(); }).filter(function (x) { return x.opt_date; });

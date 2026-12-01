@@ -88,7 +88,7 @@ window.whenAuthed.then(function (me) {
     $('v-h').value = Math.floor(min / 60); $('v-m').value = min % 60; $('v-note').value = cf ? cf.note : '';
     dlg.showModal();
   }
-  $('v-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('v-cancel'));
   $('form').onsubmit = async function (e) {
     e.preventDefault();
     var min = (parseInt($('v-h').value, 10) || 0) * 60 + (parseInt($('v-m').value, 10) || 0);
@@ -115,6 +115,7 @@ window.whenAuthed.then(function (me) {
     if (!q.data.length) { box.appendChild(h('div', { class: 'panel noprint', style: 'margin-top:12px' }, h('div', { class: 'hint', text: u.name + ' 님은 아직 임원이 확인한 봉사 시간이 없어요. 임원이 달 단위로 확인하면 확인서를 만들 수 있어요.' }))); box.scrollIntoView(); return; }
     var months = q.data.map(function (x) { return x.month; });
     var from = h('select', { style: 'width:auto' }, months.map(function (m) { return h('option', { value: m, text: monthLabel(m) }); })), to = h('select', { style: 'width:auto' }, months.map(function (m) { return h('option', { value: m, text: monthLabel(m) }); }));
+    from.setAttribute('aria-label', '시작 달'); to.setAttribute('aria-label', '끝 달');
     from.value = months[0]; to.value = months[months.length - 1];
     var out = h('div');
     function draw() {

@@ -119,7 +119,7 @@ window.whenAuthed.then(function (me) {
     $('c-del').style.display = i && canEdit ? '' : 'none';
     dlg.showModal();
   }
-  $('c-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('c-cancel'));
   $('form').onsubmit = async function (ev) {
     ev.preventDefault();
     var f = { assignee: $('c-who').value || null };

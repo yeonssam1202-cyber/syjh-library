@@ -105,7 +105,7 @@ window.whenAuthed.then(function (me) {
     $('e-place').value = e ? e.place : ''; $('e-agenda').value = e ? e.agenda : ''; $('e-note').value = e ? e.note : '';
     dlg.showModal();
   }
-  $('e-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('e-cancel'));
   $('form').onsubmit = async function (ev) {
     ev.preventDefault();
     var f = { title: $('e-title').value.trim(), kind: $('e-kind').value, event_date: $('e-date').value, start_time: $('e-start').value || null, end_time: $('e-end').value || null,

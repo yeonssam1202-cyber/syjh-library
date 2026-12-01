@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>예산·지출 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=26"></script>
+<script src="guard.js?v=27"></script>
 <link rel="stylesheet" href="common.css?v=5">
 <style>
   .yearbar { display:flex; align-items:center; gap:6px; }
@@ -85,7 +85,7 @@
     </div>
     <label class="l" for="e-note">비고</label>
     <input type="text" id="e-note" maxlength="500">
-    <label class="l">영수증 (사진 또는 PDF)</label>
+    <label class="l" for="e-files">영수증 (사진 또는 PDF)</label>
     <input type="file" id="e-files" accept="image/*,application/pdf" multiple>
     <div class="files" id="e-filelist"></div>
     <div class="hint">사진은 자동으로 줄여서 올려요. 파일 하나는 10MB까지예요.</div>
@@ -116,7 +116,7 @@
   </form>
 </dialog>
 
-<script src="ui.js?v=1"></script>
-<script src="budget.js?v=3"></script>
+<script src="ui.js?v=2"></script>
+<script src="budget.js?v=4"></script>
 </body>
 </html>

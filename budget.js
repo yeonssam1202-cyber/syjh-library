@@ -201,7 +201,7 @@ window.whenAuthed.then(function (me) {
     });
     $('e-files').value = ''; renderFiles();
   };
-  $('e-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('e-cancel'), function () { return pending.length; });
 
   function shrink(file) {
     return new Promise(function (ok, no) {
@@ -217,13 +217,14 @@ window.whenAuthed.then(function (me) {
     });
   }
   async function uploadReceipts(id) {
-    for (var i = 0; i < pending.length; i++) {
-      var f = pending[i], pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    for (var i = 0; pending.length; i++) {         // 올린 파일은 목록에서 빼서, 다시 저장해도 두 번 올라가지 않아요
+      var f = pending[0], pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
       var blob = pdf ? f : await shrink(f), path = id + '/' + Date.now() + '-' + i + (pdf ? '.pdf' : '.jpg');
       var up = await db.storage.from(BUCKET).upload(path, blob, { contentType: pdf ? 'application/pdf' : 'image/jpeg' });
       if (up.error) throw up.error;
       var ins = await db.from('expense_receipts').insert({ expense_id: id, path: path });
       if (ins.error) { await db.storage.from(BUCKET).remove([path]); throw ins.error; }
+      pending.shift();
     }
   }
 
@@ -242,13 +243,26 @@ window.whenAuthed.then(function (me) {
       attendee_count: m ? m.meeting_attendees.filter(function (a) { return a.attended; }).length : 0, no_alcohol_ok: it.is_meeting_fee ? $('e-alc').checked : false
     };
     var btn = $('e-save'); btn.disabled = true;
+    var recorded = false;      // 지출 기록 자체가 저장됐는지(영수증 올리기 전 단계)
     try {
       var id = editing && editing.id;
       if (id) { var u = await db.from('expenses').update(fields).eq('id', id); if (u.error) throw u.error; }
       else { var c = await db.from('expenses').insert(Object.assign({ created_by_name: me.name || '' }, fields)).select('id').single(); if (c.error) throw c.error; id = c.data.id; }
+      recorded = true;
       await uploadReceipts(id);
       dlg.close(); year = fields.fiscal_year; await reload(); U.notice('ok', '저장했어요.');
-    } catch (e) { U.fail(e); dlg.close(); await reload(); }
+    } catch (e) {
+      // 팝업을 닫지 않고 적은 내용을 그대로 둬요
+      var msg = '저장하지 못했어요. 적은 내용은 그대로 있어요.';
+      if (recorded) {      // 지출 기록은 저장되고 영수증에서 멈춘 경우: 다시 눌러도 새 기록이 생기지 않게 '편집' 상태로 바꿔요
+        year = fields.fiscal_year; await reload();
+        var saved = expenses.filter(function (x) { return x.id === id; })[0];
+        editing = saved || { id: id, expense_receipts: [] }; existing = editing.expense_receipts.slice();
+        $('exp-title').textContent = '지출 편집'; $('e-del').style.display = canEdit(editing) ? '' : 'none'; renderFiles();
+        msg = '지출 기록은 저장됐지만 영수증을 다 올리지 못했어요. [저장]을 한 번 더 눌러 주세요.';
+      }
+      await sayBox(msg + '\n' + U.friendly(e));
+    }
     btn.disabled = false;
   };
   $('e-del').onclick = async function () {
@@ -286,7 +300,7 @@ window.whenAuthed.then(function (me) {
     DEFAULT_ITEMS.forEach(function (d) { if (!rows.some(function (r) { return !r._del && r.name === d[0]; })) rows.push({ id: null, name: d[0], planned_amount: 0, source: SOURCES[0], is_meeting_fee: d[1] }); });
     renderRows();
   };
-  $('item-cancel').onclick = function () { idlg.close(); };
+  guardDialog(idlg, $('item-cancel'));
   $('item-form').onsubmit = async function (ev) {
     ev.preventDefault();
     var live = rows.filter(function (r) { return !r._del; });
@@ -296,13 +310,18 @@ window.whenAuthed.then(function (me) {
       var order = 0, i;
       for (i = 0; i < rows.length; i++) {
         var r = rows[i];
-        if (r._del) { var d = await db.from('budget_items').delete().eq('id', r.id); if (d.error) throw d.error; continue; }
+        if (r._del) {
+          if (r._gone) continue;
+          var d = await db.from('budget_items').delete().eq('id', r.id);
+          if (d.error) { r._del = false; renderRows(); throw new Error('"' + r.name + '" 항목은 지우지 못해서 다시 보이게 했어요. ' + U.friendly(d.error)); }
+          r._gone = true; continue;
+        }
         var f = { name: r.name.trim(), planned_amount: r.planned_amount, source: r.source, is_meeting_fee: r.is_meeting_fee, sort_order: order++ };
         if (r.id) { var u = await db.from('budget_items').update(f).eq('id', r.id); if (u.error) throw u.error; }
-        else { var c = await db.from('budget_items').insert(Object.assign({ fiscal_year: year }, f)); if (c.error) throw c.error; }
+        else { var c = await db.from('budget_items').insert(Object.assign({ fiscal_year: year }, f)).select('id').single(); if (c.error) throw c.error; if (c.data) r.id = c.data.id; }   // 다시 저장해도 같은 항목이 두 번 생기지 않게
       }
       idlg.close(); await reload(); U.notice('ok', '예산 항목을 저장했어요.');
-    } catch (e) { U.fail(e); await reload(); idlg.close(); }
+    } catch (e) { await reload(); await sayBox('저장하지 못한 항목이 있어요. 적은 내용은 그대로 있어요.\n' + U.friendly(e)); }
     btn.disabled = false;
   };
 

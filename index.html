@@ -132,6 +132,7 @@
     if (/already registered|already been registered/i.test(m)) return "이미 가입 신청된 이메일이에요. 로그인해 보세요.";
     if (/Email not confirmed/i.test(m)) return "이메일 인증이 아직 안 됐어요. 받은 메일의 링크를 눌러 주세요.";
     if (/rate limit/i.test(m)) return "잠시 후 다시 시도해 주세요.";
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) return "인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.";
     return "처리하지 못했어요: " + m;
   }
 

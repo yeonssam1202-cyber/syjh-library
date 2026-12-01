@@ -28,6 +28,50 @@
   window.sayBox = function (msg) { return askBox(msg, '확인', null); };
 })();
 
+// ---- 입력 팝업: 적은 내용이 있는데 "취소"·Esc·휴대폰 뒤로 가기로 닫으려 하면 한 번 물어봐요 ----
+// 사용: guardDialog(팝업, 취소버튼, 추가상태함수?)  — 팝업의 칸을 모두 채운 뒤 showModal() 하면 그때 값이 기준이에요.
+//       저장에 성공해서 코드가 dialog.close() 를 부를 때는 묻지 않아요.
+window.guardDialog = function (dlg, cancelBtn, extra) {
+  function snap() {
+    var v = Array.prototype.map.call(dlg.querySelectorAll('input,select,textarea'), function (e) {
+      return e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.type === 'file' ? e.files.length : e.value;
+    });
+    return JSON.stringify([v, extra ? extra() : null]);
+  }
+  var before = null, asking = false, show = dlg.showModal;
+  dlg.showModal = function () { show.call(dlg); before = snap(); };
+  function dirty() { return dlg.open && before !== null && snap() !== before; }
+  async function tryClose() {
+    if (asking) return;
+    if (dirty()) {
+      asking = true;
+      var ok = await window.askBox('적은 내용이 저장되지 않았어요. 닫으면 사라져요. 닫을까요?', '닫기', '계속 작성');
+      asking = false;
+      if (!ok) return;
+    }
+    dlg.close();
+  }
+  cancelBtn.onclick = tryClose;
+  dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dirty()) { e.preventDefault(); tryClose(); } });
+  dlg.addEventListener('cancel', function (e) { if (dirty()) { e.preventDefault(); tryClose(); } });
+  window.addEventListener('beforeunload', function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+};
+
+// ---- 오류를 쉬운 우리말로: 서버가 영어로 알려 주는 오류에 "다음에 할 일"을 붙여요. 우리말 오류는 그대로 보여 줘요 ----
+window.plainError = function (e) {
+  var m = (e && e.message) || String(e || '');
+  if (/Failed to fetch|NetworkError|Load failed|network request failed|fetch failed/i.test(m)) return '인터넷 연결이 불안정해요. 연결을 확인하고 다시 시도해 주세요.';
+  if (/JWT|token.*expired|refresh token|not authenticated|Auth session missing/i.test(m)) return '로그인이 만료됐어요. 새로고침한 뒤 다시 로그인해 주세요.';
+  if (/row-level security|permission denied|not authorized|unauthorized/i.test(m)) return '권한이 없어요. 관리자에게 문의해 주세요.';
+  if (/duplicate key|unique constraint|already exists/i.test(m)) return '이미 있는 항목이에요.';
+  if (/violates check constraint|invalid input syntax|value too long|out of range/i.test(m)) return '입력한 값이 허용 범위를 벗어났어요. 내용을 다시 확인해 주세요.';
+  if (/foreign key/i.test(m)) return '다른 기록과 연결돼 있어서 처리할 수 없어요.';
+  if (/exceeded the maximum|too large/i.test(m)) return '파일이 너무 커요. 더 작은 파일로 올려 주세요.';
+  if (/rate limit|too many requests/i.test(m)) return '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.';
+  if (!/[가-힣]/.test(m)) return '처리하지 못했어요. 잠시 후 다시 시도해 주세요. 계속되면 관리자에게 이 글을 보여 주세요. (' + m + ')';
+  return m;
+};
+
 // ---- 모든 보호 화면이 함께 쓰는 작은 도우미 ----
 // 1) actOnce(fn): 버튼을 눌러 처리하는 동안 버튼을 잠가서 두 번 눌러도 한 번만 처리해요(승인·응답·검토 등).
 //    사용: onclick: actOnce(async function () { ... })

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>작은도서관 운영위원회 · 자료실</title>
-<script src="guard.js?v=26"></script>
+<script src="guard.js?v=27"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --ok:#2f6b3a; }
   * { box-sizing:border-box; margin:0; }
@@ -19,6 +19,7 @@
   th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); font-size:15px; vertical-align:middle; }
   th { font-size:13px; color:var(--muted); font-weight:500; }
   td.num, th.num { text-align:right; white-space:nowrap; }
+  td:first-child { overflow-wrap:anywhere; }   /* 띄어쓰기 없는 긴 파일 이름이 화면을 넓히지 않게 */
   button { font:inherit; border:0; border-radius:4px; padding:8px 14px; cursor:pointer; background:var(--accent); color:#fff; font-weight:700; }
   button.ghost { background:#fff; color:var(--err); border:1px solid var(--line); font-weight:500; }
   button:disabled { opacity:.6; cursor:default; }
@@ -48,7 +49,7 @@
       <tbody id="rows"></tbody>
     </table>
     <div id="empty" class="empty hide">아직 올라온 자료가 없어요. 아래의 [+ 링크 올리기]나 [+ 파일 올리기]로 첫 자료를 올려 보세요.</div>
-    <div id="msg" class="msg"></div>
+    <div id="msg" class="msg" role="status"></div>
   </section>
 
   <details class="card upload hide" id="link-box">
@@ -99,7 +100,7 @@
     async function load() {
       var r = await client.from("documents").select("id,path,title,orig_name,size_bytes,created_at,url,uploaded_by").order("created_at", { ascending: false });
       rowsEl.textContent = "";
-      if (r.error) { show("목록을 불러오지 못했어요: " + r.error.message); return; }
+      if (r.error) { show("목록을 불러오지 못했어요. " + plainError(r.error)); return; }
       emptyEl.classList.toggle("hide", r.data.length > 0);
       rowsEl.closest("table").classList.toggle("hide", r.data.length === 0);   // 자료가 없으면 빈 표 머리글은 숨겨요
       r.data.forEach(function (d) {
@@ -117,7 +118,7 @@
           clear(); dl.disabled = true;
           var s = await client.storage.from(BUCKET).createSignedUrl(d.path, 60, { download: d.orig_name });
           dl.disabled = false;
-          if (s.error || !s.data) { show("다운로드 주소를 만들지 못했어요: " + (s.error ? s.error.message : "")); return; }
+          if (s.error || !s.data) { show("다운로드 주소를 만들지 못했어요. " + (s.error ? plainError(s.error) : "잠시 후 다시 시도해 주세요.")); return; }
           location.href = s.data.signedUrl;
         };
         td4.appendChild(dl);
@@ -127,9 +128,9 @@
             if (!(await askBox("'" + (d.title || d.orig_name) + "' 자료를 삭제할까요? 되돌릴 수 없어요.", "삭제"))) return;
             clear();
             var rm = d.path ? await client.storage.from(BUCKET).remove([d.path]) : {};
-            if (rm.error) { show("삭제하지 못했어요: " + rm.error.message); return; }
+            if (rm.error) { show("삭제하지 못했어요. " + plainError(rm.error)); return; }
             var dr = await client.from("documents").delete().eq("id", d.id);
-            if (dr.error) { show("목록에서 지우지 못했어요: " + dr.error.message); return; }
+            if (dr.error) { show("목록에서 지우지 못했어요. " + plainError(dr.error)); return; }
             show("삭제했어요.", "ok"); load();
           };
           td4.appendChild(del);
@@ -148,13 +149,13 @@
       up.disabled = true;
       var key = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + safeExt(f.name);
       var u = await client.storage.from(BUCKET).upload(key, f, { contentType: f.type || "application/octet-stream", upsert: false });
-      if (u.error) { up.disabled = false; show("올리지 못했어요: " + u.error.message); return; }
+      if (u.error) { up.disabled = false; show("올리지 못했어요. " + plainError(u.error)); return; }
       var title = document.getElementById("f-title").value.trim() || f.name;
       var ins = await client.from("documents").insert({ path: key, title: title, orig_name: f.name, size_bytes: f.size });
       up.disabled = false;
       if (ins.error) {
         await client.storage.from(BUCKET).remove([key]);
-        show("목록에 등록하지 못했어요: " + ins.error.message); return;
+        show("목록에 등록하지 못했어요. " + plainError(ins.error)); return;
       }
       document.getElementById("f-file").value = ""; document.getElementById("f-title").value = "";
       show("올렸어요.", "ok"); load();
@@ -169,7 +170,7 @@
       lb.disabled = true;
       var ins = await client.from("documents").insert({ url: url, title: title, orig_name: "", size_bytes: 0 });
       lb.disabled = false;
-      if (ins.error) { show("링크를 올리지 못했어요: " + ins.error.message); return; }
+      if (ins.error) { show("링크를 올리지 못했어요. " + plainError(ins.error)); return; }
       document.getElementById("l-url").value = ""; document.getElementById("l-title").value = "";
       show("링크를 올렸어요.", "ok"); load();
     };

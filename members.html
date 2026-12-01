@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>작은도서관 운영위원회 · 회원 승인</title>
-<script src="guard.js?v=26"></script>
+<script src="guard.js?v=27"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --ok:#2f6b3a; }
   * { box-sizing:border-box; margin:0; }
@@ -58,7 +58,7 @@
   <h1>회원 승인</h1>
   <p class="sub">가입 신청한 위원을 승인하거나 거절합니다. 관리자만 볼 수 있어요.</p>
   <div id="denied" class="card hide">관리자만 사용할 수 있는 화면이에요. <a href="home.html">홈으로 돌아가기</a></div>
-  <div id="msg" class="msg"></div>
+  <div id="msg" class="msg" role="status"></div>
 
   <section class="card hide" id="box-pending">
     <h2>승인 대기 <span id="cnt-pending"></span></h2>
@@ -76,7 +76,7 @@
 
   <section class="card hide" id="box-perm">
     <h2>직책별 이용 권한</h2>
-    <p class="sub" style="margin-bottom:10px">위원의 직책(위 표에서 고르세요)에 따라 할 수 있는 일을 정해요. 체크하면 바로 저장돼요. 관리자는 직책과 상관없이 모든 일을 할 수 있어요. 보기와 서명은 승인된 위원 모두 할 수 있어요.</p>
+    <p class="sub" style="margin-bottom:10px">위원의 직책(위 표에서 고르세요)에 따라 할 수 있는 일을 정해요. 칸을 누르면 확인한 뒤 저장해요. 관리자는 직책과 상관없이 모든 일을 할 수 있어요. 보기와 서명은 승인된 위원 모두 할 수 있어요.</p>
     <div style="overflow-x:auto"><table class="perm" id="perm-table"></table></div>
   </section>
 </main>
@@ -120,10 +120,13 @@
           var td = document.createElement("td"), cb = document.createElement("input");
           cb.type = "checkbox"; cb.checked = !!on[p + "|" + pm[0]]; cb.setAttribute("aria-label", p + " " + pm[1]);
           cb.onchange = async function () {
-            clearMsg(); cb.disabled = true;
+            clearMsg();
+            // 표를 옆으로 넘기다 잘못 눌러도 바로 바뀌지 않게 한 번 물어봐요
+            var want = cb.checked; cb.disabled = true;
+            if (!(await askBox('직책: ' + p + '\n할 수 있는 일: ' + pm[1] + '\n\n' + (want ? '허용할까요?' : '막을까요?'), want ? '허용' : '막기'))) { cb.checked = !want; cb.disabled = false; return; }
             var u = await client.from("role_permissions").upsert({ position: p, perm: pm[0], allowed: cb.checked }, { onConflict: "position,perm" });
             cb.disabled = false;
-            if (u.error) { cb.checked = !cb.checked; show("바꾸지 못했어요: " + u.error.message); return; }
+            if (u.error) { cb.checked = !cb.checked; show("바꾸지 못했어요. " + plainError(u.error)); return; }
             show(p + " · " + pm[1] + (cb.checked ? " 허용했어요." : " 막았어요."), "ok");
           };
           td.appendChild(cb); tr.appendChild(td);
@@ -140,7 +143,7 @@
     async function setField(row, patch, okText) {
       clearMsg();
       var r = await client.from("profiles").update(patch).eq("id", row.id);
-      if (r.error) { show("바꾸지 못했어요: " + r.error.message); return; }
+      if (r.error) { show("바꾸지 못했어요. " + plainError(r.error)); return; }
       show(okText, "ok"); load();
     }
     function who(row) { return (row.name || "이름 없음") + " (" + (row.email || "") + ")"; }
@@ -167,7 +170,7 @@
       var r = await client.from("profiles").select("id,name,status,role,position,shift_manager,created_at").order("created_at", { ascending: false });
       var hasPos = !r.error;
       if (r.error) r = await client.from("profiles").select("id,name,status,role,created_at").order("created_at", { ascending: false });
-      if (r.error) { show("목록을 불러오지 못했어요: " + r.error.message); return; }
+      if (r.error) { show("목록을 불러오지 못했어요. " + plainError(r.error)); return; }
       // 이메일은 다른 위원에게 보이지 않게 막아 두었고, 관리자만 전용 함수로 받아와요.
       var em = await client.rpc("admin_member_emails"), emails = {};
       if (!em.error && em.data) em.data.forEach(function (x) { emails[x.id] = x.email; });

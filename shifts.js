@@ -231,6 +231,7 @@ window.whenAuthed.then(function (me) {
     var rc = h('input', { type: 'radio', name: 'kind', value: 'cancel', checked: true }), rm = h('input', { type: 'radio', name: 'kind', value: 'move' });
     var date = h('input', { type: 'date' }), slotSel = h('select', null, settings.slots.map(function (x) { return h('option', { value: x, text: x }); }));
     date.value = s.shift_date;
+    date.setAttribute('aria-label', '옮길 날짜'); slotSel.setAttribute('aria-label', '옮길 시간');
     var moveBox = h('div', { class: 'grid2', style: 'display:none' }, date, slotSel);
     function sync() { kind = rm.checked ? 'move' : 'cancel'; moveBox.style.display = kind === 'move' ? '' : 'none'; }
     rc.onchange = rm.onchange = sync;
@@ -240,7 +241,8 @@ window.whenAuthed.then(function (me) {
     box.appendChild(h('label', { style: 'display:flex;gap:8px;align-items:center;margin:10px 0 4px', for: '' }, rc, '이 근무를 취소할게요'));
     box.appendChild(h('label', { style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, rm, '다른 날짜·시간으로 옮길게요'));
     box.appendChild(moveBox);
-    box.appendChild(h('label', { class: 'l', text: '이유' })); box.appendChild(reason);
+    reason.id = 'cr-reason';
+    box.appendChild(h('label', { class: 'l', for: 'cr-reason', text: '이유' })); box.appendChild(reason);
     var send = h('button', { class: 'primary', type: 'button', text: '요청 보내기', onclick: async function () {
       if (kind === 'move' && (!date.value || (date.value === s.shift_date && slotSel.value === s.slot))) { await sayBox('옮길 날짜나 시간을 다르게 골라 주세요.'); return; }
       if (kind === 'move' && isClosed(U.parseYmd(date.value))) { await sayBox('휴관일로는 옮길 수 없어요.'); return; }
@@ -252,8 +254,11 @@ window.whenAuthed.then(function (me) {
       if (x.error) { await sayBox(/duplicate|unique/i.test(x.error.message) ? '이미 승인을 기다리는 요청이 있어요.' : U.friendly(x.error)); return; }
       close(); cdlg.close(); await refresh(); U.notice('ok', '요청했어요. 승인되면 근무표가 바뀌어요.');
     } });
-    box.appendChild(h('div', { class: 'bar', style: 'margin:14px 0 0' }, h('span', { class: 'sp' }), h('button', { class: 'ghost', type: 'button', text: '닫기', onclick: close }), send));
-    dlg.appendChild(box); document.body.appendChild(dlg); dlg.showModal();
+    var shut = h('button', { class: 'ghost', type: 'button', text: '닫기' });
+    box.appendChild(h('div', { class: 'bar', style: 'margin:14px 0 0' }, h('span', { class: 'sp' }), shut, send));
+    dlg.appendChild(box); document.body.appendChild(dlg);
+    guardDialog(dlg, shut); dlg.addEventListener('close', function () { dlg.remove(); });
+    dlg.showModal();
   }
 
   // ---------- 칸 대화창 ----------
@@ -268,7 +273,7 @@ window.whenAuthed.then(function (me) {
     list.forEach(function (s) {
       box.appendChild(h('div', { class: 'shiftrow' },
         h('div', null, h('span', { class: s.user_id === me.id ? 'me' : '', style: s.user_id === me.id ? 'font-weight:700;color:var(--accent-700)' : '', text: s.name }), s.note ? h('div', { class: 'nt', text: s.note }) : null),
-        canRemove(s) ? h('button', { class: 'ghost danger', type: 'button', text: '빼기', onclick: function () { removeShift(s); } })
+        canRemove(s) ? h('button', { class: 'ghost danger', type: 'button', text: '빼기', onclick: actOnce(function () { return removeShift(s); }) })
           : (s.user_id === me.id && isVol
               ? (pendingFor(s) ? h('span', { class: 'nt', text: '변경 요청 중' }) : s.shift_date < U.today() ? h('span', { class: 'nt', text: '지난 근무예요' }) : h('button', { class: 'ghost', type: 'button', text: '변경 요청', onclick: function () { openChangeRequest(s); } }))
               : null)));
@@ -281,9 +286,11 @@ window.whenAuthed.then(function (me) {
     $('c-add').disabled = !sel.childNodes.length;
   }
   async function removeShift(s) {
+    var when = fmtShort(s.shift_date) + ' ' + s.slot;
+    if (!(await askBox((s.user_id === me.id ? '내 ' + when + ' 근무를 뺄까요?' : s.name + ' 님을 ' + when + ' 근무에서 뺄까요?'), '빼기'))) return;
     var r = await db.from('shifts').delete().eq('id', s.id);
     if (r.error) { U.fail(r.error); return; }
-    await refresh();
+    await refresh(); U.notice('ok', s.name + ' 님을 ' + when + ' 근무에서 뺐어요.');
   }
   async function addShifts(userId, name, note) {
     var d = openCellKey.date, slot = openCellKey.slot, times = $('c-repeat').checked ? 4 : 1, added = 0, skipped = 0, err = null;
@@ -317,7 +324,7 @@ window.whenAuthed.then(function (me) {
     });
     sdlg.showModal();
   }
-  $('s-cancel').onclick = function () { sdlg.close(); };
+  guardDialog(sdlg, $('s-cancel'));
   $('set-form').onsubmit = async function (e) {
     e.preventDefault();
     var slots = $('s-slots').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -325,8 +332,9 @@ window.whenAuthed.then(function (me) {
     var closed = Array.prototype.filter.call($('s-days').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return parseInt(c.value, 10); });
     var btn = $('s-save'); btn.disabled = true;
     var r = await db.from('shift_settings').update({ slots: slots, closed_days: closed, required: parseInt($('s-req').value, 10) || 2, updated_at: new Date().toISOString() }).eq('id', 1);
-    btn.disabled = false; sdlg.close();
-    if (r.error) { U.fail(r.error); return; }
+    btn.disabled = false;
+    if (r.error) { await sayBox('저장하지 못했어요. 적은 내용은 그대로 있어요.\n' + U.friendly(r.error)); return; }
+    sdlg.close();
     await loadAll(); render(); U.notice('ok', '설정을 저장했어요.');
   };
 

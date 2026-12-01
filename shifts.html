@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>근무표 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=26"></script>
+<script src="guard.js?v=27"></script>
 <link rel="stylesheet" href="common.css?v=5">
 <style>
   .weekbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
@@ -63,7 +63,7 @@
     <label class="l" for="c-who">다른 위원 넣기</label>
     <div class="grid2">
       <select id="c-who"></select>
-      <input type="text" id="c-note" maxlength="200" placeholder="메모 (선택)">
+      <input type="text" id="c-note" maxlength="200" placeholder="메모 (선택)" aria-label="메모 (선택)">
     </div>
     <div class="bar"><button class="ghost" type="button" id="c-add">위원 넣기</button></div>
     </div>
@@ -77,8 +77,8 @@
     <h3>근무표 설정</h3>
     <label class="l" for="s-slots">시간대 (한 줄에 하나)</label>
     <textarea id="s-slots" placeholder="10:00-13:00&#10;13:00-16:00"></textarea>
-    <label class="l">휴관 요일</label>
-    <div class="daychk" id="s-days"></div>
+    <div class="l" id="s-days-name" style="margin:12px 0 4px;font-size:14px;color:var(--muted)">휴관 요일</div>
+    <div class="daychk" id="s-days" role="group" aria-labelledby="s-days-name"></div>
     <label class="l" for="s-req">시간대마다 필요한 인원</label>
     <input type="number" id="s-req" min="1" max="20" step="1" required>
     <div class="bar" style="margin-bottom:0"><span class="sp"></span>
@@ -86,7 +86,7 @@
   </form>
 </dialog>
 
-<script src="ui.js?v=1"></script>
-<script src="shifts.js?v=12"></script>
+<script src="ui.js?v=2"></script>
+<script src="shifts.js?v=13"></script>
 </body>
 </html>

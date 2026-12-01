@@ -3,7 +3,18 @@ window.whenAuthed.then(function (me) {
   'use strict';
   var db = Auth.client, U = UI, h = U.h, $ = U.$, app = $('app');
   var canWrite = me.can('notice_write');
-  var list = [], term = '', editing = null, openId = null, reads = [], members = [];
+  var list = [], term = '', editing = null, openId = new URLSearchParams(location.search).get('id'), reads = [], members = [];
+  // 펼친 공지는 주소(?id=…)에 남겨서, 그 주소를 보내면 같은 공지가 열려요
+  function keepOpen() {
+    var u = new URL(location.href);
+    if (openId) u.searchParams.set('id', openId); else u.searchParams.delete('id');
+    if (u.href !== location.href) history.replaceState(null, '', u);
+  }
+  async function copyLink(n) {
+    var u = new URL(location.href); u.searchParams.set('id', n.id); u.hash = '';
+    var ok = true; try { await navigator.clipboard.writeText(u.href); } catch (e) { ok = false; }
+    await sayBox(ok ? '이 공지의 주소를 복사했어요. 카톡에 붙여 넣으면 돼요.\n(로그인한 위원만 볼 수 있어요)' : '주소를 길게 눌러 복사해 주세요.\n' + u.href);
+  }
 
   function fmt(s) {
     var d = new Date(s);
@@ -70,7 +81,7 @@ window.whenAuthed.then(function (me) {
     if (!rows.length) { box.appendChild(h('div', { class: 'empty', text: list.length ? '찾는 공지가 없어요.' : (canWrite ? '아직 올라온 공지가 없어요. 오른쪽 위 [+ 공지 쓰기]로 첫 공지를 올려 보세요.' : '아직 올라온 공지가 없어요. 새 공지가 올라오면 홈에서도 알려 드려요.') })); return; }
     rows.forEach(function (n) {
       var edited = n.updated_at && new Date(n.updated_at) - new Date(n.created_at) > 60000;
-      var d = h('details', { class: 'ncard' + (n.pinned ? ' pinned' : ''), open: openId === n.id ? true : null },
+      var d = h('details', { class: 'ncard' + (n.pinned ? ' pinned' : ''), 'data-id': n.id, open: openId === n.id ? true : null },
         h('summary', null,
           h('div', { class: 't' }, n.pinned ? h('span', { class: 'badge gold', style: 'margin-right:6px', text: '고정' }) : null, n.title, isRead(n) ? null : h('span', { class: 'badge', 'data-new': n.id, style: 'margin-left:8px;background:#fde8e4;color:var(--err);font-weight:700', text: '새 글' })),
           h('div', { class: 'm' }, h('span', { text: n.created_by_name || '작성자 미상' }), h('span', { text: fmt(n.created_at) }),
@@ -79,6 +90,7 @@ window.whenAuthed.then(function (me) {
         h('div', { class: 'body', text: n.body }));
       d.addEventListener('toggle', function () {
         if (d.open) { openId = n.id; markRead(n); } else if (openId === n.id) openId = null;
+        keepOpen();
       });
       var acts = h('div', { class: 'acts noprint' });
       if (canSeeReaders(n)) acts.appendChild(h('button', { class: 'ghost', type: 'button', text: '읽은 사람 보기', onclick: function () { showReaders(n); } }));
@@ -86,7 +98,8 @@ window.whenAuthed.then(function (me) {
         acts.appendChild(h('button', { class: 'ghost', type: 'button', text: '고치기', onclick: function () { openDlg(n); } }));
         acts.appendChild(h('button', { class: 'ghost danger', type: 'button', text: '삭제', onclick: function () { remove(n); } }));
       }
-      if (acts.childNodes.length) d.appendChild(acts);
+      acts.insertBefore(h('button', { class: 'ghost', type: 'button', text: '주소 복사', onclick: function () { copyLink(n); } }), acts.firstChild);
+      d.appendChild(acts);
       box.appendChild(d);
     });
   }
@@ -100,7 +113,7 @@ window.whenAuthed.then(function (me) {
     $('n-save').textContent = n ? '저장' : '올리기';
     dlg.showModal();
   }
-  $('n-cancel').onclick = function () { dlg.close(); };
+  guardDialog(dlg, $('n-cancel'));
   $('form').onsubmit = async function (e) {
     e.preventDefault();
     var title = $('n-title').value.trim(), body = $('n-body').value.trim();
@@ -122,5 +135,11 @@ window.whenAuthed.then(function (me) {
   }
 
   app.appendChild(loadingBox());
-  load().then(render).catch(U.fail);
+  load().then(function () {
+    render();
+    if (!openId) return;                       // 주소로 특정 공지를 연 경우: 그 공지가 보이게 옮겨 줘요
+    var card = document.querySelector('.ncard[data-id="' + CSS.escape(openId) + '"]');
+    if (card) card.scrollIntoView({ block: 'start' });
+    else { openId = null; keepOpen(); U.notice('err', '찾는 공지가 없어요. 지워졌거나 오래된 공지일 수 있어요.'); }
+  }).catch(U.fail);
 });

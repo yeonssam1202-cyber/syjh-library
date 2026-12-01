@@ -46,7 +46,7 @@ window.whenAuthed.then(function (me) {
     if (/does not exist|schema cache|Could not find the table/i.test(m)) return '회의록 저장소가 아직 준비되지 않았어요. 관리자가 supabase-minutes.sql 을 실행해야 해요.';
     if (/row-level security/i.test(m)) return '권한이 없어요. 작성자나 관리자만 할 수 있어요.';
     if (/Bucket not found/i.test(m)) return '사진 보관함이 아직 준비되지 않았어요.';
-    return m;
+    return plainError(e);
   }
   function fail(e) { notice('err', friendly(e)); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -780,14 +780,21 @@ window.whenAuthed.then(function (me) {
       var dlg = h('dialog'), box = h('div', { class: 'dlg' });
       var sel = h('select', null, SUG_FIELDS.map(function (f) { return h('option', { value: f, text: FIELD[f] }); }));
       var ta = h('textarea', { rows: 12 }); ta.value = m[SUG_FIELDS[0]] || '';
-      sel.onchange = function () { ta.value = m[sel.value] || ''; };
+      var filled = ta.value, field = sel.value;
+      sel.onchange = async function () {
+        var next = sel.value;
+        if (ta.value !== filled && !(await ask('고쳐 적은 글이 사라져요. 다른 항목으로 바꿀까요?', '바꾸기'))) { sel.value = field; return; }
+        field = next; ta.value = m[next] || ''; filled = ta.value;
+      };
       var note = h('input', { type: 'text', maxlength: '500', placeholder: '고친 이유 (선택)' });
+      var shut = h('button', { class: 'ghost', type: 'button', text: '취소' });
       var close = function () { dlg.close(); dlg.remove(); };
       box.appendChild(h('h3', { text: '고칠 곳 제안하기' }));
       box.appendChild(h('div', { class: 'hint', text: '고친 글을 적어 보내면 작성자가 확인해 반영해요. 제안한 사람과 내용이 기록으로 남아요. 바로 본문이 바뀌지는 않아요.' }));
-      box.appendChild(h('label', { class: 'l', text: '고칠 항목' })); box.appendChild(sel);
-      box.appendChild(h('label', { class: 'l', text: '고친 내용 (전체 글을 고쳐서 적어 주세요)' })); box.appendChild(ta);
-      box.appendChild(h('label', { class: 'l', text: '이유' })); box.appendChild(note);
+      sel.id = 'sg-field'; ta.id = 'sg-text'; note.id = 'sg-note';
+      box.appendChild(h('label', { class: 'l', for: 'sg-field', text: '고칠 항목' })); box.appendChild(sel);
+      box.appendChild(h('label', { class: 'l', for: 'sg-text', text: '고친 내용 (전체 글을 고쳐서 적어 주세요)' })); box.appendChild(ta);
+      box.appendChild(h('label', { class: 'l', for: 'sg-note', text: '이유' })); box.appendChild(note);
       var send = h('button', { class: 'primary', type: 'button', text: '제안하기', onclick: async function () {
         var nt = ta.value.trim();
         if (nt === String(m[sel.value] || '').trim()) { await say('고친 내용이 없어요. 글을 고쳐 주세요.'); return; }
@@ -797,9 +804,10 @@ window.whenAuthed.then(function (me) {
         if (x.error) { await say(friendly(x.error)); return; }
         close(); await route(); notice('ok', '제안했어요. 작성자가 확인하면 반영돼요.');
       } });
-      box.appendChild(h('div', { class: 'bar', style: 'margin:14px 0 0' }, h('span', { class: 'sp' }),
-        h('button', { class: 'ghost', type: 'button', text: '취소', onclick: close }), send));
-      dlg.appendChild(box); document.body.appendChild(dlg); dlg.showModal();
+      box.appendChild(h('div', { class: 'bar', style: 'margin:14px 0 0' }, h('span', { class: 'sp' }), shut, send));
+      dlg.appendChild(box); document.body.appendChild(dlg);
+      guardDialog(dlg, shut); dlg.addEventListener('close', function () { dlg.remove(); });
+      dlg.showModal();
     }
     async function decide(s, decision, okMsg) {
       var x = await db.rpc('decide_suggestion', { sid: s.id, decision: decision });

@@ -257,7 +257,7 @@
         load(base + "config.js"),
         load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"),
         load(base + "auth.js?v=7"),
-        load(base + "dialogs.js?v=3"),
+        load(base + "dialogs.js?v=4"),
         load(base + "states.js?v=3")
       ]);
       var p = Auth.configured ? await Auth.getProfile() : null;

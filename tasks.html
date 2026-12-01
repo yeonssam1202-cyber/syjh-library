@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>업무 목록 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=26"></script>
+<script src="guard.js?v=27"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --card:#fff; }
   * { box-sizing:border-box; margin:0; }
@@ -130,7 +130,7 @@ window.whenAuthed.then(function (me) {
       var msg = (m.error || t.error).message;
       notice(/relation .* does not exist|schema cache|Could not find/i.test(msg)
         ? "업무 저장소가 아직 준비되지 않았어요. supabase-tasks.sql 을 Supabase에서 실행해 주세요."
-        : "불러오지 못했어요: " + msg);
+        : "불러오지 못했어요. " + plainError(m.error || t.error));
       return;
     }
     notice("");
@@ -187,14 +187,14 @@ window.whenAuthed.then(function (me) {
 
   async function setStatus(t, status) {
     var r = await db.from("tasks").update({ status: status, updated_at: new Date().toISOString() }).eq("id", t.id);
-    if (r.error) notice("상태를 바꾸지 못했어요: " + r.error.message);
+    if (r.error) notice("상태를 바꾸지 못했어요. " + plainError(r.error));
     await load();
   }
 
   async function remove(t) {
     if (!(await askBox("'" + t.title + "' 업무를 삭제할까요? 되돌릴 수 없어요.", "삭제"))) return;
     var r = await db.from("tasks").delete().eq("id", t.id);
-    if (r.error) notice("삭제하지 못했어요: " + r.error.message);
+    if (r.error) notice("삭제하지 못했어요. " + plainError(r.error));
     await load();
   }
 
@@ -235,7 +235,7 @@ window.whenAuthed.then(function (me) {
 
   if (!me.can("tasks_write")) $("btn-new").style.display = "none";
   $("btn-new").onclick = function () { openDlg(null); };
-  $("btn-cancel").onclick = function () { $("dlg").close(); };
+  guardDialog($("dlg"), $("btn-cancel"));
 
   $("form").onsubmit = async function (e) {
     e.preventDefault();
@@ -272,8 +272,15 @@ window.whenAuthed.then(function (me) {
       if (promote.length) await step(db.from("task_assignees").update({ role: "main" }).eq("task_id", id).in("user_id", promote));
       if (addMain.length) await step(db.from("task_assignees").insert(addMain.map(function (u) { return { task_id: id, user_id: u, role: "main" }; })));
     }
+    if (err) {
+      // 팝업을 닫지 않고 적은 내용을 그대로 둬요. 업무가 이미 만들어졌으면 '수정' 상태로 바꿔서 다시 눌러도 두 번 생기지 않게 해요.
+      var made = !editing && id;
+      if (id) { await load(); editing = tasks.filter(function (x) { return x.id === id; })[0] || { id: id, task_assignees: [] }; $("dlg-title").textContent = "업무 수정"; }
+      btn.disabled = false;
+      await sayBox((made ? "업무는 만들어졌지만 담당자를 저장하지 못했어요. [저장]을 한 번 더 눌러 주세요." : "저장하지 못했어요. 적은 내용은 그대로 있어요.") + "\n" + plainError(err));
+      return;
+    }
     btn.disabled = false;
-    if (err) { notice("저장하지 못했어요: " + err.message); }
     $("dlg").close();
     await load();
   };

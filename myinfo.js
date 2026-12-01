@@ -44,9 +44,10 @@ window.whenAuthed.then(async function (me) {
 
   // ----- 비밀번호 변경 -----
   var pw0 = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': '현재 비밀번호' }), pw1 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': '새 비밀번호' }), pw2 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': '새 비밀번호 확인' });
+  pw0.id = 'pw-now'; pw1.id = 'pw-new'; pw2.id = 'pw-again';
   var pbtn = h('button', { class: 'primary', type: 'submit', text: '비밀번호 바꾸기' });
   var pform = h('form', { class: 'panel' }, h('h2', { text: '비밀번호 변경' }),
-    h('label', { class: 'l', text: '현재 비밀번호' }), pw0, h('label', { class: 'l', text: '새 비밀번호 (8자 이상)' }), pw1, h('label', { class: 'l', text: '새 비밀번호 한 번 더' }), pw2,
+    h('label', { class: 'l', for: 'pw-now', text: '현재 비밀번호' }), pw0, h('label', { class: 'l', for: 'pw-new', text: '새 비밀번호 (8자 이상)' }), pw1, h('label', { class: 'l', for: 'pw-again', text: '새 비밀번호 한 번 더' }), pw2,
     h('div', { class: 'bar' }, pbtn));
   pform.onsubmit = async function (e) {
     e.preventDefault(); U.notice();
@@ -59,7 +60,7 @@ window.whenAuthed.then(async function (me) {
     if (chk.error) { pbtn.disabled = false; await sayBox('현재 비밀번호가 맞지 않아요.'); return; }
     var r = await db.auth.updateUser({ password: pw1.value });
     pbtn.disabled = false;
-    if (r.error) { await sayBox('바꾸지 못했어요: ' + r.error.message); return; }
+    if (r.error) { await sayBox('바꾸지 못했어요. ' + plainError(r.error)); return; }
     pw0.value = pw1.value = pw2.value = '';
     U.notice('ok', '비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.');
   };

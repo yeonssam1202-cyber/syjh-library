@@ -140,13 +140,16 @@ window.whenAuthed.then(function (me) {
 
   // ---- 등록 · 개정 (관리자) ----
   var dlg = $('dlg');
+  var filled = '';            // 자동으로 채운 원문(위원이 고쳤는지 비교하는 기준)
+  function fillBody(k) { var cur = ofKind(k)[0]; $('f-body').value = cur ? cur.body : ''; filled = $('f-body').value; }
   function openDlg() {
     $('f-kind').value = kind; $('f-date').value = ''; $('f-note').value = '';
-    var cur = ofKind(kind)[0]; $('f-body').value = cur ? cur.body : '';
+    fillBody(kind);
     dlg.showModal();
   }
-  $('f-kind').onchange = function () { var cur = ofKind($('f-kind').value)[0]; $('f-body').value = cur ? cur.body : ''; };
-  $('f-cancel').onclick = function () { dlg.close(); };
+  // 구분을 바꿔도, 직접 붙여 넣거나 고친 원문은 덮어쓰지 않아요
+  $('f-kind').onchange = function () { if ($('f-body').value === filled) fillBody($('f-kind').value); };
+  guardDialog(dlg, $('f-cancel'));
   $('form').onsubmit = async function (e) {
     e.preventDefault();
     var body = $('f-body').value.trim();
@@ -156,7 +159,7 @@ window.whenAuthed.then(function (me) {
       kind: $('f-kind').value, body: body, effective_date: $('f-date').value || null, note: $('f-note').value.trim(), created_by_name: me.name || ''
     });
     btn.disabled = false;
-    if (r.error) { U.fail(r.error); dlg.close(); return; }
+    if (r.error) { await sayBox('저장하지 못했어요. 적은 내용은 그대로 있어요.\n' + U.friendly(r.error)); return; }      // 팝업을 닫지 않아요
     dlg.close(); kind = $('f-kind').value; pickedId = null;
     await reload(); U.notice('ok', '등록했어요. 이전 버전은 개정 이력에 남아 있어요.');
   };

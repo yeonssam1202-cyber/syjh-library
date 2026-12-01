@@ -325,7 +325,7 @@ window.whenAuthed.then(function (me) {
     app.appendChild(h('div', { class: 'panel' }, h('h2', { text: '4. 회의 사진' }), photoBox));
     renderPhotoEditor(photoBox, d);
 
-    app.appendChild(h('div', { class: 'bar' },
+    app.appendChild(h('div', { class: 'bar savebar' },
       d.id ? h('button', { class: 'ghost danger', text: '삭제', onclick: function () { removeMeeting(d.id, d.photos); } }) : null,
       h('span', { class: 'sp' }), saveBtn, signBtn));
     Unsaved.start();      // 여기서부터 고친 내용이 있으면 나갈 때 물어봐요

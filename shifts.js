@@ -14,10 +14,11 @@ window.whenAuthed.then(function (me) {
   function weekDates() { return DAYS.map(function (_, i) { return addDays(weekStart, i); }); }
   function isClosed(date) { return settings.closed_days.indexOf(date.getDay()) >= 0; }   // getDay: 0=일
   function md(d) { return (d.getMonth() + 1) + '.' + U.pad(d.getDate()); }
+  // 주 이름: 그 주의 목요일이 속한 달로 세요 (예: 11.30~12.06 → 12월 1주)
   function weekLabel(ws) {
-    var we = addDays(ws, 6), first = new Date(ws.getFullYear(), ws.getMonth(), 1);
-    var nth = Math.floor((ws.getDate() + ((first.getDay() + 6) % 7) - 1) / 7) + 1;
-    return (ws.getMonth() + 1) + '월 ' + nth + '주 · ' + md(ws) + '~' + md(we);
+    var we = addDays(ws, 6), thu = addDays(ws, 3);
+    var nth = Math.floor((thu.getDate() - 1) / 7) + 1;
+    return (thu.getMonth() + 1) + '월 ' + nth + '주 · ' + md(ws) + '~' + md(we);
   }
   function at(date, slot) { var k = U.ymd(date); return shifts.filter(function (s) { return s.shift_date === k && s.slot === slot; }); }
   var isVol = !!me.isVolunteer, canApprove = me.can('shifts_approve'), requests = [], history = [], histLimit = 30;
@@ -172,7 +173,7 @@ window.whenAuthed.then(function (me) {
         });
         p.appendChild(det);
       }
-      app.appendChild(p);
+      if (pend.length || recent.length) app.appendChild(p);      // 요청이 하나도 없으면 빈 칸을 보여 주지 않아요
     }
 
     // 내가 올린 요청(자원봉사·일반 위원): 처리 상태를 바로 확인

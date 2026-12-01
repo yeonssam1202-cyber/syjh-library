@@ -33,11 +33,11 @@ window.whenAuthed.then(async function (me) {
     app.appendChild(card);
   })();
 
-  var kpiBox = h('div', { class: 'kpi' });
-  app.appendChild(kpiBox);
   app.appendChild(h('h2', { class: 'sec', text: '지금 확인할 일' }));
   var todoBox = h('div', { 'aria-live': 'polite' });
   app.appendChild(todoBox);
+  var kpiBox = h('div', { class: 'kpi' });      // 0이 아닌 숫자만 보여 줘요
+  app.appendChild(kpiBox);
 
   // 자주 하는 일
   var openCalHook = null;
@@ -247,12 +247,12 @@ window.whenAuthed.then(async function (me) {
   function paintTop() {
     var todo = buildTodo(), unread = unreadList(), mt = myTaskList();
     var minutesN = D.meetings && D.recheck ? todo.filter(function (t) { return t.href.indexOf('minutes.html') === 0; }).length : undefined;
-    function kpi(n, label, href, tone) { return h('a', { class: 'kpi-c ' + tone + (n > 0 ? ' on' : ''), href: href }, h('b', { text: n === undefined ? '…' : String(n) }), h('span', { text: label })); }
+    function kpi(n, label, href, tone) { return n > 0 ? h('a', { class: 'kpi-c on ' + tone, href: href }, h('b', { text: String(n) }), h('span', { text: label })) : null; }
     kpiBox.textContent = '';
-    kpiBox.appendChild(kpi(minutesN, '확인할 회의록', 'minutes.html', 'red'));
-    kpiBox.appendChild(kpi(unread && unread.length, '안 읽은 공지', 'notices.html', 'blue'));
-    kpiBox.appendChild(kpi(mt && mt.length, '내 업무(진행 중)', 'tasks.html', 'purple'));
-    kpiBox.appendChild(kpi(D.shifts && D.shifts.length, '내 근무(2주)', 'shifts.html', 'green'));
+    [kpi(minutesN, '확인할 회의록', 'minutes.html', 'red'), kpi(unread && unread.length, '안 읽은 공지', 'notices.html', 'blue'),
+      kpi(mt && mt.length, '내 업무(진행 중)', 'tasks.html', 'purple'), kpi(D.shifts && D.shifts.length, '내 근무(2주)', 'shifts.html', 'green')]
+      .forEach(function (c) { if (c) kpiBox.appendChild(c); });
+    kpiBox.style.display = kpiBox.childNodes.length ? '' : 'none';
 
     var loading = ['notices', 'events', 'tasks', 'meetings', 'recheck', 'pendReq', 'pendMem', 'polls'].some(function (k) { return D[k] === undefined; });
     todoBox.textContent = '';

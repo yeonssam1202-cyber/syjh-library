@@ -80,7 +80,7 @@ window.whenAuthed.then(function (me) {
         btns.appendChild(h('button', { class: 'ghost' + (my && my.answer === '가능' ? ' sel' : ''), type: 'button', text: '가능', onclick: actOnce(function () { return vote(o, '가능', my); }) }));
         btns.appendChild(h('button', { class: 'ghost' + (my && my.answer === '어려움' ? ' sel no' : ''), type: 'button', text: '어려움', onclick: actOnce(function () { return vote(o, '어려움', my); }) }));
       }
-      if (isOpen && canCreate && mine(p)) btns.appendChild(h('button', { class: 'primary', type: 'button', text: '이 날짜로 확정', onclick: function () { confirmPick(p, o); } }));
+      if (isOpen && canCreate && mine(p)) btns.appendChild(h('button', { class: 'ghost pick', type: 'button', text: '이 날짜로 확정', onclick: function () { confirmPick(p, o); } }));
       var row = h('div', { class: 'opt' }, left, btns);
       if (yes.length || no.length) {
         var det = h('details', { class: 'who', style: 'grid-column:1/-1' }, h('summary', { style: 'cursor:pointer;color:var(--muted)', text: '누가 골랐나요' }));

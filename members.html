@@ -36,9 +36,9 @@
   table.perm th, table.perm td { text-align:center; white-space:nowrap; }
   table.perm th:first-child, table.perm td:first-child { text-align:left; white-space:normal; }
   table.perm input { width:22px; height:22px; accent-color:var(--accent-700); }
-  @media (max-width:640px) { th.hide-sm, td.hide-sm { display:none; } }
+  @media screen and (max-width:640px) { th.hide-sm, td.hide-sm { display:none; } }
   /* 폰에서는 회원 표를 한 사람당 카드처럼 보여 줘요 */
-  @media (max-width:640px) {
+  @media screen and (max-width:1000px) {
     #box-all thead, #box-pending thead { display:none; }
     #box-all table, #box-all tbody, #box-pending table, #box-pending tbody { display:block; }
     #rows-all tr { display:grid; grid-template-columns:1fr auto; gap:6px 8px; padding:12px 0; border-bottom:1px solid var(--line); }

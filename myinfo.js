@@ -39,8 +39,8 @@ window.whenAuthed.then(async function (me) {
     h('dl', { class: 'kv' },
       h('dt', { text: '맡은 업무' }), h('dd', { text: tasks.length ? tasks.length + '건 진행 중 (' + tasks.filter(function (t) { return t.task_assignees.some(function (a) { return a.user_id === me.id && a.role === 'main'; }); }).length + '건은 메인 담당)' : '진행 중인 업무가 없어요' }),
       h('dt', { text: '이번 달 근무' }), h('dd', { text: shifts.length ? shifts.length + '회 · 지난 근무 ' + hours(doneMin) + (conf ? ' · 확인된 봉사 시간 ' + hours(conf.confirmed_minutes) : '') : '이번 달 근무가 없어요' })),
-    h('div', { class: 'bar', style: 'margin:10px 0 0' }, h('a', { href: 'tasks.html', class: 'linkbtn', text: '업무 목록 ›' }), h('a', { href: 'shifts.html', class: 'linkbtn', text: '근무표 ›' }),
-      (me.isVolunteer || me.can('shifts_approve')) ? h('a', { href: 'volunteer.html', class: 'linkbtn', text: '봉사 시간·확인서 ›' }) : null));
+    h('div', { class: 'bar', style: 'margin:10px 0 0' }, h('a', { href: 'tasks.html', class: 'linkbtn', text: '업무 목록' }), h('a', { href: 'shifts.html', class: 'linkbtn', text: '근무표' }),
+      (me.isVolunteer || me.can('shifts_approve')) ? h('a', { href: 'volunteer.html', class: 'linkbtn', text: '봉사 시간·확인서' }) : null));
 
   // ----- 비밀번호 변경 -----
   var pw0 = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': '현재 비밀번호' }), pw1 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': '새 비밀번호' }), pw2 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': '새 비밀번호 확인' });

@@ -120,9 +120,12 @@
   .sumhead { cursor:pointer; font-weight:600; color:var(--navy); }
   details.panel[open] > .sumhead { margin-bottom:8px; }
   table.f.narrow { display:none; }
+  /* 좁은 화면에서는 표를 세로형으로 (인쇄는 아래에서 항상 가로형) */
+  @media screen and (max-width:980px) { table.f.wide { display:none; } table.f.narrow { display:table; } }
+  /* 저장 버튼은 긴 입력 화면 어디서나 아래에 보이게 */
+  .savebar { position:sticky; bottom:8px; z-index:50; background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; box-shadow:0 -2px 14px rgba(20,48,92,.16); }
+  @media screen and (max-width:820px) { .savebar { bottom:calc(70px + env(safe-area-inset-bottom,0px)); } }
   @media (max-width:640px) {
-    table.f.wide { display:none; }
-    table.f.narrow { display:table; }
     .grid2, .grid3 { grid-template-columns:1fr; }
     .att { grid-template-columns:auto 1fr auto; }
     .att select { grid-column:2 / 3; }
@@ -180,6 +183,6 @@
   </div>
 </dialog>
 
-<script src="minutes.js?v=17"></script>
+<script src="minutes.js?v=18"></script>
 </body>
 </html>

@@ -30,7 +30,9 @@
   .upload input[type=text] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:4px; font:inherit; margin-bottom:10px; }
   .upload input[type=file] { margin-bottom:12px; max-width:100%; }
   .note { color:var(--muted); font-size:13px; margin-top:10px; }
-  .hide { display:none; }
+  details.upload > summary { cursor:pointer; font-weight:800; font-size:17px; color:#14305c; padding:2px 0; }
+  details.upload[open] > summary { margin-bottom:12px; }
+  .hide { display:none !important; }
   @media (max-width:600px) { th.hide-sm, td.hide-sm { display:none; } }
 </style>
 </head>
@@ -45,28 +47,28 @@
       <thead><tr><th>자료</th><th class="num hide-sm">크기</th><th class="hide-sm">올린 날</th><th class="num"></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <div id="empty" class="empty hide">아직 올라온 자료가 없어요.</div>
+    <div id="empty" class="empty hide">아직 올라온 자료가 없어요. 아래의 [+ 링크 올리기]나 [+ 파일 올리기]로 첫 자료를 올려 보세요.</div>
     <div id="msg" class="msg"></div>
   </section>
 
-  <section class="card upload hide" id="link-box">
-    <h2 style="font-size:17px;margin-bottom:12px">링크 올리기</h2>
+  <details class="card upload hide" id="link-box">
+    <summary>+ 링크 올리기</summary>
     <label for="l-title">화면에 보일 이름</label>
     <input id="l-title" type="text" maxlength="80" placeholder="예: 견학 도서관 사진 폴더">
     <label for="l-url">주소 (https:// 로 시작)</label>
     <input id="l-url" type="text" maxlength="2000" inputmode="url" placeholder="https://…">
     <div><button id="btn-link" type="button">링크 올리기</button></div>
     <div class="note">구글 드라이브·네이버 문서처럼 함께 볼 주소를 올려요. 주소를 아는 사람은 누구나 열 수 있는 링크라면 외부에 퍼지지 않게 조심해 주세요.</div>
-  </section>
+  </details>
 
-  <section class="card upload hide" id="admin-box">
-    <h2 style="font-size:17px;margin-bottom:12px">자료 파일 올리기</h2>
+  <details class="card upload hide" id="admin-box">
+    <summary>+ 파일 올리기</summary>
     <label for="f-title">화면에 보일 이름 (비워 두면 파일 이름)</label>
     <input id="f-title" type="text" maxlength="80">
     <input id="f-file" type="file">
     <div><button id="btn-up" type="button">올리기</button></div>
     <div class="note">파일당 20MB까지 올릴 수 있어요. 올린 파일은 비공개 저장소에 보관됩니다.</div>
-  </section>
+  </details>
 </main>
 
 <script>
@@ -99,6 +101,7 @@
       rowsEl.textContent = "";
       if (r.error) { show("목록을 불러오지 못했어요: " + r.error.message); return; }
       emptyEl.classList.toggle("hide", r.data.length > 0);
+      rowsEl.closest("table").classList.toggle("hide", r.data.length === 0);   // 자료가 없으면 빈 표 머리글은 숨겨요
       r.data.forEach(function (d) {
         var tr = document.createElement("tr");
         var td1 = document.createElement("td"); td1.textContent = d.title || d.orig_name || d.url;

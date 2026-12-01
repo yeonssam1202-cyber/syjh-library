@@ -2,8 +2,7 @@
 window.whenAuthed.then(function (me) {
   'use strict';
   var db = Auth.client, U = UI, h = U.h, $ = U.$, app = $('app');
-  var OPEN = '2027-03-05';   // 개관 목표일
-  var PHASES = [['p1', '운영 기반'], ['p2', '공간·시설'], ['p3', '장서 구축'], ['p4', '등록·행정'], ['p5', '운영 준비'], ['p6', '개관'], ['p7', '연간 업무']];
+  var OPEN = OpeningPlan.date, PHASES = OpeningPlan.phases;   // 개관 목표일과 단계 이름은 states.js 한 곳에서 관리해요
   var canEdit = me.can('checklist_edit') && !me.isVolunteer;   // 항목 추가·삭제·내용 수정
   var canCheck = !me.isVolunteer;                              // 완료 체크·담당자
   var items = [], members = [], phase = '', mineOnly = false, openOnly = false, editing = null;

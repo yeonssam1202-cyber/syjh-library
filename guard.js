@@ -230,13 +230,13 @@
         load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"),
         load(base + "auth.js?v=7"),
         load(base + "dialogs.js?v=3"),
-        load(base + "states.js?v=2")
+        load(base + "states.js?v=3")
       ]);
       var p = Auth.configured ? await Auth.getProfile() : null;
       if (p && p.status === "error") { connProblem(); return; }          // 연결 문제: 로그인 화면으로 보내지 않고 다시 시도하게 해요
       if (!p || p.status !== "approved") { location.replace(loginUrl); return; }
       // 공통 가독성 스타일(화면별 스타일 위에 덮어씀)을 먼저 붙인 뒤 화면을 보여 줘요
-      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=6"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=7"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
       hide.remove();
       resolveAuthed(p);
       watchSession(p);

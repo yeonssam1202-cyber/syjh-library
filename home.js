@@ -33,6 +33,8 @@ window.whenAuthed.then(async function (me) {
     app.appendChild(card);
   })();
 
+  var progBox = h('div');                       // 개관 준비 진행률
+  app.appendChild(progBox);
   app.appendChild(h('h2', { class: 'sec', text: '지금 확인할 일' }));
   var todoBox = h('div', { 'aria-live': 'polite' });
   app.appendChild(todoBox);
@@ -61,7 +63,7 @@ window.whenAuthed.then(async function (me) {
   function buildCalendar(box) {
     var cur = new Date(); cur.setDate(1);
     var sel = today, data = { events: [], tasks: [], shifts: [], cal: [] };
-    var COLORS = { ev: '#14305c', task: '#c27a1a', shift: '#2f8f6b', cal: '#7b4ea3' };
+    var COLORS = { ev: '#14305c', task: '#c27a1a', shift: '#2f8f6b', cal: '#7b4ea3', chk: '#0f7c8c' };
     var canAddCal = !me.isVolunteer;      // 재적 위원(자원봉사 제외)은 누구나 공유 일정을 추가해요
 
     async function loadMonth() {
@@ -84,6 +86,10 @@ window.whenAuthed.then(async function (me) {
       data.cal.filter(function (c) { return c.item_date <= ymd && c.end_date >= ymd; }).forEach(function (c) {
         items.push({ k: 'cal', t: (hm(c.start_time) ? hm(c.start_time) + ' ' : '') + c.title, row: c, sort: hm(c.start_time) || '00:00' });
       });
+      if (ymd === OpeningPlan.date) items.push({ k: 'chk', t: '개관 목표일', mine: true, href: 'checklist.html', sort: '00:00', goal: true });
+      (D.checklist || []).filter(function (i) { return i.due === ymd; }).forEach(function (i) {
+        items.push({ k: 'chk', t: i.title + (i.done ? ' (완료)' : ''), mine: i.assignee === me.id, done: i.done, late: !i.done && i.due < today, phase: PHASE[i.phase], href: 'checklist.html', sort: '09:98' });
+      });
       var sh = data.shifts.filter(function (s) { return s.shift_date === ymd; });
       sh.forEach(function (s) { items.push({ k: 'shift', t: s.name + ' · ' + s.slot, short: s.name + ' ' + s.slot.slice(0, 2) + '시', mine: s.user_id === me.id, href: 'shifts.html', sort: s.slot.slice(0, 5) }); });
       return items.sort(function (a, b) { return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0; });
@@ -102,7 +108,7 @@ window.whenAuthed.then(async function (me) {
             onclick: function () { sel = ymd; draw(); } }, h('div', { class: 'dn', text: String(d) }));
           // PC: 항목 글자 칩 3개까지 / 폰: 색 점
           var chips = h('div', { class: 'chips2' });
-          items.slice(0, 3).forEach(function (it) { chips.appendChild(h('div', { class: 'chip2 ' + it.k + (it.mine ? ' mine' : '') + (it.done ? ' done' : ''), text: it.short || it.t })); });
+          items.slice(0, 3).forEach(function (it) { chips.appendChild(h('div', { class: 'chip2 ' + it.k + (it.mine ? ' mine' : '') + (it.done ? ' done' : '') + (it.late ? ' late' : ''), text: it.short || it.t })); });
           if (items.length > 3) chips.appendChild(h('div', { class: 'more', text: '+' + (items.length - 3) + '건' }));
           cell.appendChild(chips);
           var dots = h('div', { class: 'dots' });
@@ -119,14 +125,14 @@ window.whenAuthed.then(async function (me) {
           h('button', { class: 'ghost', type: 'button', text: '오늘', onclick: function () { cur = new Date(); cur.setDate(1); sel = today; change(); } }),
           h('button', { class: 'ghost', type: 'button', 'aria-label': '다음 달', text: '›', onclick: function () { cur = new Date(y, m + 1, 1); data = { events: [], tasks: [], shifts: [], cal: [] }; change(); } })));
       var legend = h('div', { class: 'legend2' },
-        h('span', null, h('span', { class: 'dot ev' }), ' 회의'), h('span', null, h('span', { class: 'dot cal' }), ' 공유 일정'), h('span', null, h('span', { class: 'dot task' }), ' 업무 마감'), h('span', null, h('span', { class: 'dot shift' }), ' 근무 (내 근무는 굵게)'));
+        h('span', null, h('span', { class: 'dot ev' }), ' 회의'), h('span', null, h('span', { class: 'dot cal' }), ' 공유 일정'), h('span', null, h('span', { class: 'dot chk' }), ' 개관 준비'), h('span', null, h('span', { class: 'dot task' }), ' 업무 마감'), h('span', null, h('span', { class: 'dot shift' }), ' 근무 (내 근무는 굵게)'));
       var left = h('div', { class: 'calmain' }, head, grid, legend);
 
       // 선택한 날 내용
       var sd = U.parseYmd(sel), list = itemsOn(sel);
       var right = h('div', { class: 'calday' }, h('h3', { text: (sd.getMonth() + 1) + '월 ' + sd.getDate() + '일 (' + DAYS[sd.getDay()] + ')' + (sel === today ? ' · 오늘' : '') }));
       if (!list.length) right.appendChild(h('div', { class: 'hint', text: '이 날은 등록된 일정이 없어요.' }));
-      var LAB = { ev: '회의', task: '업무 마감', shift: '근무', cal: '공유 일정' };
+      var LAB = { ev: '회의', task: '업무 마감', shift: '근무', cal: '공유 일정', chk: '개관 준비' };
       list.forEach(function (it) {
         if (it.k === 'cal') {
           var c = it.row, when = hm(c.start_time) ? hm(c.start_time) + (hm(c.end_time) ? '~' + hm(c.end_time) : '') : '';
@@ -142,13 +148,14 @@ window.whenAuthed.then(async function (me) {
         }
         right.appendChild(h('a', { class: 'ditem ' + it.k, href: it.href },
           h('span', { class: 'dot ' + it.k }), h('span', { class: 'k', text: LAB[it.k] }),
-          h('span', { class: 'tt' + (it.mine ? ' mine' : '') + (it.done ? ' done' : ''), text: it.t + (it.k === 'task' && it.mine ? ' · 내 업무' : '') })));
+          h('span', { class: 'tt' + (it.mine ? ' mine' : '') + (it.done ? ' done' : ''), text: it.t + (it.k === 'task' && it.mine ? ' · 내 업무' : '') + (it.k === 'chk' && !it.goal ? (it.phase ? ' · ' + it.phase : '') + (it.mine ? ' · 내 담당' : '') + (it.late ? ' · 기한 지남' : '') : '') })));
       });
       if (canAddCal) right.appendChild(h('button', { class: 'primary', type: 'button', style: 'margin-top:12px;width:100%', text: '+ 이 날 일정 추가', onclick: function () { openCal(null, sel); } }));
       else right.appendChild(h('div', { class: 'hint', style: 'margin-top:10px', text: '공유 일정은 재적 위원이 추가할 수 있어요.' }));
       box.appendChild(left); box.appendChild(right);
     }
     var monthReq = 0;
+    redrawCal = function () { draw(); };
     async function change() {
       var n = ++monthReq;
       draw();                                             // 달력 틀은 바로 보여 주고
@@ -234,6 +241,8 @@ window.whenAuthed.then(async function (me) {
     if (D.pendMem && D.pendMem.length) todo.push({ text: '승인을 기다리는 가입 신청이 ' + D.pendMem.length + '건 있어요', href: 'members.html', warn: true });
     var mt = myTaskList() || [], late = mt.filter(function (t) { return t.due_date && t.due_date < today; });
     if (late.length) todo.push({ text: '마감이 지난 내 업무가 ' + late.length + '건 있어요', href: 'tasks.html', warn: true });
+    var mineLate = (D.checklist || []).filter(function (i) { return !i.done && i.assignee === me.id && i.due < today; });
+    if (mineLate.length) todo.push({ text: '개관 준비에서 기한이 지난 내 담당 일이 ' + mineLate.length + '개 있어요', href: 'checklist.html', warn: true });
     var ev = D.events && D.events[0];
     if (ev && !me.isVolunteer && !(ev.meeting_rsvps || []).some(function (r) { return r.user_id === me.id; }))
       todo.push({ text: md(ev.event_date) + ' ' + ev.title + ' 참석 여부를 알려 주세요', href: '#next' });
@@ -244,7 +253,27 @@ window.whenAuthed.then(async function (me) {
     return todo;
   }
 
+  // ----- 개관 준비 진행률 -----
+  var PHASE = {}; OpeningPlan.phases.forEach(function (p) { PHASE[p[0]] = p[1]; });
+  var redrawCal;   // 달력을 다시 그리는 함수: 위에서 달력이 만들어질 때 이미 채워졌으니 여기서 값을 덮어쓰지 않아요
+  function paintProgress() {
+    progBox.textContent = '';
+    var list = D.checklist;
+    if (list && !list.length) return;            // 항목이 없거나 못 불러오면 카드를 숨겨요
+    var total = list ? list.length : 0, done = list ? list.filter(function (i) { return i.done; }).length : 0;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var late = list ? list.filter(function (i) { return !i.done && i.due < today; }).length : 0;
+    var left = Math.round((U.parseYmd(OpeningPlan.date) - U.parseYmd(today)) / 86400000);
+    progBox.appendChild(h('a', { class: 'prep', href: 'checklist.html' },
+      h('div', { class: 'ph' }, h('span', { class: 'pt', text: '개관 준비' }),
+        h('span', { class: 'pd', text: left > 0 ? '개관 목표 ' + md(OpeningPlan.date) + '까지 ' + left + '일' : left === 0 ? '오늘이 개관 목표일이에요' : '개관 목표일이 ' + (-left) + '일 지났어요' })),
+      h('div', { class: 'pn' }, h('b', { text: list ? pct + '%' : '…' }), h('span', { text: list ? total + '개 중 ' + done + '개 완료' : '불러오는 중…' }),
+        late ? h('span', { class: 'late', text: '기한 지난 일 ' + late + '개' }) : null),
+      h('div', { class: 'bar2p', role: 'progressbar', 'aria-label': '개관 준비 진행률', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) }, h('i', { style: 'width:' + pct + '%' }))));
+  }
+
   function paintTop() {
+    paintProgress();
     var todo = buildTodo(), unread = unreadList(), mt = myTaskList();
     var minutesN = D.meetings && D.recheck ? todo.filter(function (t) { return t.href.indexOf('minutes.html') === 0; }).length : undefined;
     function kpi(n, label, href, tone) { return n > 0 ? h('a', { class: 'kpi-c on ' + tone, href: href }, h('b', { text: String(n) }), h('span', { text: label })) : null; }
@@ -254,7 +283,7 @@ window.whenAuthed.then(async function (me) {
       .forEach(function (c) { if (c) kpiBox.appendChild(c); });
     kpiBox.style.display = kpiBox.childNodes.length ? '' : 'none';
 
-    var loading = ['notices', 'events', 'tasks', 'meetings', 'recheck', 'pendReq', 'pendMem', 'polls'].some(function (k) { return D[k] === undefined; });
+    var loading = ['notices', 'events', 'tasks', 'meetings', 'recheck', 'pendReq', 'pendMem', 'polls', 'checklist'].some(function (k) { return D[k] === undefined; });
     todoBox.textContent = '';
     if (todo.length) todoBox.appendChild(h('div', { class: 'todo' }, todo.map(function (t) {
       return h('a', { href: t.href, class: t.warn ? 'warn' : '' }, h('span', { text: t.text }), h('span', { class: 'go', text: '보기' }));
@@ -341,6 +370,7 @@ window.whenAuthed.then(async function (me) {
     safe(db.from('notices').select('id,title,pinned,created_by,created_by_name,created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(4), []),
     safe(db.from('notice_reads').select('notice_id').eq('user_id', me.id), [])
   ]).then(function (r) { put('notices', { list: r[0], reads: r[1] }); });
+  get('checklist', safe(db.from('checklist_items').select('id,title,phase,due,done,assignee').order('due').order('sort'), [])).then(function () { if (redrawCal) redrawCal(); });
   get('events', safe(db.from('meeting_events').select('*, meeting_rsvps(user_id,user_name,response)').gte('event_date', today).order('event_date').order('start_time').limit(1), []));
   get('shifts', safe(db.from('shifts').select('id,shift_date,slot').eq('user_id', me.id).gte('shift_date', today).lte('shift_date', weekEnd).order('shift_date'), []));
   get('tasks', safe(db.from('tasks').select('id,title,status,due_date,task_assignees(user_id,role)').neq('status', 'done').limit(200), []));

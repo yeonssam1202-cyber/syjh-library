@@ -54,10 +54,10 @@
 
   /* 누르는 느낌: 눌렀을 때 살짝 작아져요. 누를 수 있는 것만 */
   a, button, summary, label, select { touch-action:manipulation; -webkit-tap-highlight-color:rgba(31,75,143,.12); }
-  button, .todo a, .quick a, .kpi-c, .installtip .go {
+  button, .prep, .todo a, .quick a, .kpi-c, .installtip .go {
     transition:transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
   }
-  button:active:not(:disabled), .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:scale(.97); }
+  button:active:not(:disabled), .prep:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:scale(.97); }
   .cell:active:not(:disabled), .srow:active { transform:none; background-color:var(--tint); }
 
   /* 키보드로 움직일 때 지금 위치가 또렷하게 */
@@ -83,5 +83,5 @@
 /* 화면 움직임을 줄이는 설정을 쓰는 분께는 크기·위치 움직임을 없애요 */
 @media screen and (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-property:opacity, color, background-color, border-color !important; animation:none !important; scroll-behavior:auto !important; }
-  button:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:none !important; }
+  button:active, .prep:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:none !important; }
 }

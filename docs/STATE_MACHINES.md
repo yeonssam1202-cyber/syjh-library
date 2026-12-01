@@ -61,6 +61,9 @@ stateDiagram-v2
 ### 1-7b. 회의 날짜 투표 `meeting_polls.status`
 `open(투표 중) → closed(확정)` 한 방향. 임원·관리자(만든 사람)가 `close_meeting_poll()`로 한 날짜를 고르면 회의 일정이 자동 생성되고 투표가 닫혀요(되돌릴 수 없음). 투표 중에만 위원이 가능/어려움을 남기고(재적 위원 본인만, 자원봉사 제외) 후보 날짜를 바꿀 수 있어요. SQL: `supabase-poll.sql`.
 
+### 1-7c. 개관 준비 할 일 `checklist_items.done`
+`open(남음) ↔ done(완료)`. 재적 위원(자원봉사 제외) 누구나 체크·해제하고, 완료한 사람과 시각은 서버가 기록해요. 항목 추가·삭제·내용 수정은 `checklist_edit` 권한. SQL: `supabase-checklist.sql`.
+
 ### 1-8. 기록용 종류 (상태 아님, 자동 기록) `shift_history.action`
 `apply / remove / move / request / reject / withdraw` — 트리거가 쌓는 감사 기록(직접 쓰기 불가).
 

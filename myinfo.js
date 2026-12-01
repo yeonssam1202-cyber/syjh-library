@@ -4,7 +4,7 @@ window.whenAuthed.then(async function (me) {
   var db = Auth.client, U = UI, h = U.h, $ = U.$, app = $('app');
   var PERMS = [['minutes_write', '회의록 쓰기'], ['expense_write', '지출 기록'], ['budget_edit', '예산 항목 편집'], ['rules_edit', '회칙·세칙 등록'],
     ['shifts_settings', '근무표 설정'], ['docs_upload', '자료실 올리기'], ['tasks_write', '업무 목록 쓰기'], ['minutes_suggest', '회의록 수정 제안'],
-    ['shifts_approve', '근무 변경 승인'], ['notice_write', '공지 쓰기'], ['audit_write', '감사 보고서 쓰기'], ['export_basic', '자료 내보내기'], ['meeting_schedule', '회의 일정 등록']];
+    ['shifts_approve', '근무 변경 승인'], ['notice_write', '공지 쓰기'], ['audit_write', '감사 보고서 쓰기'], ['export_basic', '자료 내보내기'], ['checklist_edit', '개관 준비 항목 편집'], ['meeting_schedule', '회의 일정 등록']];
   function slotMin(slot) { var m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(slot || ''); return m ? Math.max(0, (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2])) : 0; }
   function hours(min) { var h2 = Math.floor(min / 60), m2 = min % 60; return h2 + '시간' + (m2 ? ' ' + m2 + '분' : ''); }
   async function safe(p, fb) { try { var r = await p; return r.error ? fb : r.data; } catch (e) { return fb; } }

@@ -11,10 +11,8 @@
   // 1) 다른 사이트의 틀(iframe) 안에 이 화면을 끼워 넣는 것(클릭 가로채기)을 막아요.
   if (window.top !== window.self) { document.documentElement.innerHTML = ""; try { window.top.location = window.self.location; } catch (e) {} throw new Error("framed"); }
   // 2) 허용한 곳(이 사이트, 지정한 라이브러리, Supabase)만 연결하도록 제한하고, 방문 기록(주소)이 다른 사이트에 넘어가지 않게 해요.
-  //    (개관 준비 화면은 외부 디자인 라이브러리를 쓰는 시안이라 제외)
   (function () {
     var m = document.createElement("meta"); m.name = "referrer"; m.content = "same-origin"; document.head.appendChild(m);
-    if (/checklist.html$/.test(location.pathname)) return;
     var c = document.createElement("meta"); c.httpEquiv = "Content-Security-Policy";
     c.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'";
     document.head.appendChild(c);
@@ -227,16 +225,16 @@
       await load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug");
       await load(base + "auth.js?v=6");
       await load(base + "dialogs.js?v=3");
-      await load(base + "states.js?v=1");
+      await load(base + "states.js?v=2");
       var p = Auth.configured ? await Auth.getProfile() : null;
       if (p && p.status === "error") { connProblem(); return; }          // 연결 문제: 로그인 화면으로 보내지 않고 다시 시도하게 해요
       if (!p || p.status !== "approved") { location.replace(loginUrl); return; }
       // 공통 가독성 스타일(화면별 스타일 위에 덮어씀)을 먼저 붙인 뒤 화면을 보여 줘요
-      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=4"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=5"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
       hide.remove();
       resolveAuthed(p);
       watchSession(p);
-      // 시안 화면 스크립트가 로딩 중 본문을 교체하면 바가 사라지므로, 없으면 다시 붙입니다.
+      // 화면이 준비되면 메뉴를 붙여요(혹시 사라지면 다시 붙여요).
       setInterval(function () {
         if (document.body && !document.getElementById("app-bar")) addLogoutBar(p);
       }, 500);

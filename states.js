@@ -80,6 +80,15 @@
         { from: 'open', to: 'closed', who: '만든 사람·관리자', ui: '이 날짜로 확정', guard: '후보 중 하나를 고름', note: '회의 일정(meeting_events)이 자동으로 만들어져요. 확정 뒤에는 투표·후보 변경 불가(되돌릴 수 없음)', pendingDb: 'supabase-poll.sql' }
       ]
     },
+    checklist: {
+      title: '개관 준비 할 일', where: 'checklist_items.done', enforcedBy: 'DB: checklist_prepare 트리거(완료한 사람·시각 자동 기록) + RLS',
+      initial: 'open',
+      states: { open: { label: '남음', tone: 'wait' }, done: { label: '완료', tone: 'ok' } },
+      transitions: [
+        { from: 'open', to: 'done', who: '재적 위원(자원봉사 제외)', ui: '체크' },
+        { from: 'done', to: 'open', who: '재적 위원(자원봉사 제외)', ui: '체크 해제' }
+      ]
+    },
     shiftAction: {
       title: '근무 이력 종류', where: 'shift_history.action', enforcedBy: 'DB: 트리거(자동 기록, 직접 쓰기 불가)',
       initial: null,

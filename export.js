@@ -114,7 +114,7 @@ window.whenAuthed.then(function (me) {
     cards.push(card('전체 백업 (관리자 전용)', '모든 기록(위원, 회의록과 서명, 예산·지출, 근무, 공지, 감사 보고서 등)을 JSON 파일 하나로 받아요. Supabase 무료 플랜이 멈추거나 문제가 생겼을 때를 대비해 달마다 한 번씩 받아 두세요.', null, '백업 파일 받기', async function () {
       var TABLES = ['profiles', 'role_permissions', 'tasks', 'task_assignees', 'documents', 'meetings', 'meeting_attendees', 'meeting_signatures', 'meeting_photos', 'meeting_reviews', 'meeting_suggestions', 'meeting_changes',
         'meeting_events', 'meeting_rsvps', 'rule_versions', 'budget_items', 'expenses', 'expense_receipts', 'shift_settings', 'shifts', 'shift_change_requests', 'shift_history', 'volunteer_hour_confirmations',
-        'notices', 'notice_reads', 'audit_reports', 'calendar_items', 'meeting_polls', 'meeting_poll_options', 'meeting_poll_votes'];
+        'notices', 'notice_reads', 'audit_reports', 'calendar_items', 'meeting_polls', 'meeting_poll_options', 'meeting_poll_votes', 'checklist_items'];
       var out = { _info: { 만든날: new Date().toISOString(), 설명: '작은도서관 운영위원회 업무공간 전체 백업(표 내용만, 영수증·사진·자료실 파일은 포함되지 않음)' } }, skipped = [];
       for (var i = 0; i < TABLES.length; i++) { try { out[TABLES[i]] = TABLES[i] === "profiles" ? await withEmails(await all("profiles")) : await all(TABLES[i]); } catch (e) { skipped.push(TABLES[i]); } }
       var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });

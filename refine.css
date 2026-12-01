@@ -36,6 +36,7 @@
   /* 칩(필터 버튼)·팝업 창 */
   .chip { border:1px solid #aab8d2; background:#fff; color:#434b5c; font-weight:600; }
   .chip[aria-pressed="true"] { background:var(--brand-ink); border-color:var(--brand-ink); color:#fff; }
+  dialog { margin:auto; }                    /* 팝업 창은 화면 가운데에 */
   dialog { border:0; border-radius:14px; box-shadow:0 16px 48px rgba(20,48,92,.28); overscroll-behavior:contain; }
   dialog::backdrop { background:rgba(20,48,92,.45); }
   dialog[open] { transition:opacity 200ms var(--ease-out), transform 200ms var(--ease-out); opacity:1; transform:none; }

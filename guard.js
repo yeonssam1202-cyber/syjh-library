@@ -232,8 +232,10 @@
         "#app-bar .ab-t{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:12px;color:#667085;text-decoration:none;font-size:12.5px;font-weight:700;line-height:1.2;word-break:keep-all;text-align:center}" +
         "#app-bar .ab-t .ab-i{width:24px;height:24px}" +
         "#app-bar .ab-t.cur{color:#14305c;background:#e8edf5}" +
-        "#app-bar .ab-sheet.open{display:flex;flex-direction:column;gap:6px;position:fixed;left:0;right:0;bottom:66px;z-index:100001;background:#fff;border-top:1px solid #c5d0e2;box-shadow:0 -4px 12px rgba(20,48,92,.14);padding:10px 12px;overscroll-behavior:contain;opacity:1;transform:none;transition:transform 200ms cubic-bezier(.32,.72,0,1),opacity 200ms ease}" +
-        "#app-bar .ab-sheet.open.ab-drop{top:calc(57px + env(safe-area-inset-top,0px));bottom:auto;position:absolute;border-top:0;border-bottom:1px solid #c5d0e2;border-radius:0 0 14px 14px;box-shadow:0 8px 16px rgba(20,48,92,.16)}" +
+        /* 펼칠 때 200ms, 접을 때는 더 빠르게 150ms: 나온 방향(아래 또는 위)으로 되돌아가요 */
+        "#app-bar .ab-sheet{display:none;flex-direction:column;gap:6px;position:fixed;left:0;right:0;bottom:66px;z-index:100001;background:#fff;border-top:1px solid #c5d0e2;box-shadow:0 -4px 12px rgba(20,48,92,.14);padding:10px 12px;overscroll-behavior:contain;opacity:0;transform:translateY(16px);pointer-events:none;transition:transform 150ms cubic-bezier(.32,.72,0,1),opacity 150ms ease,display 150ms;transition-behavior:allow-discrete}" +
+        "#app-bar .ab-sheet.ab-drop{top:calc(57px + env(safe-area-inset-top,0px));bottom:auto;position:absolute;border-top:0;border-bottom:1px solid #c5d0e2;border-radius:0 0 14px 14px;box-shadow:0 8px 16px rgba(20,48,92,.16);transform:translateY(-12px)}" +
+        "#app-bar .ab-sheet.open{display:flex;opacity:1;transform:none;pointer-events:auto;transition-duration:200ms}" +
         "@starting-style{#app-bar .ab-sheet.open{opacity:0;transform:translateY(16px)}#app-bar .ab-sheet.open.ab-drop{transform:translateY(-12px)}}" +
         "#app-bar .ab-si{display:block;padding:14px 16px;border-radius:10px;background:#f3f6fb;color:#14305c;text-decoration:none;font-weight:700;font-size:17px}" +
         "#app-bar .ab-si.cur{background:#14305c;color:#fff}" +
@@ -257,14 +259,14 @@
         load(base + "config.js"),
         load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"),
         load(base + "auth.js?v=7"),
-        load(base + "dialogs.js?v=4"),
+        load(base + "dialogs.js?v=5"),
         load(base + "states.js?v=3")
       ]);
       var p = Auth.configured ? await Auth.getProfile() : null;
       if (p && p.status === "error") { connProblem(); return; }          // 연결 문제: 로그인 화면으로 보내지 않고 다시 시도하게 해요
       if (!p || p.status !== "approved") { location.replace(loginUrl); return; }
       // 공통 가독성 스타일(화면별 스타일 위에 덮어씀)을 먼저 붙인 뒤 화면을 보여 줘요
-      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=8"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=9"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
       hide.remove();
       resolveAuthed(p);
       watchSession(p);

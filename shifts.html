@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>근무표 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=27"></script>
+<script src="guard.js?v=28"></script>
 <link rel="stylesheet" href="common.css?v=5">
 <style>
   .weekbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
@@ -15,7 +15,7 @@
   table.grid th.slot { width:92px; font-weight:600; white-space:nowrap; }
   table.grid td { border:1px solid var(--line); vertical-align:top; padding:0; height:84px; }
   .cell { display:block; width:100%; height:100%; min-height:84px; text-align:left; background:#fff; border:0; padding:6px 8px; font-size:14px; line-height:1.45; }
-  .cell:hover { background:#f5f7fb; }
+  @media (hover:hover) and (pointer:fine) { .cell:hover { background:#f5f7fb; } }
   .cell.short { background:#fdf4f2; }
   .cell.ok { background:#f2f8f4; }
   .cell.closed { background:repeating-linear-gradient(135deg,#f3f5f8,#f3f5f8 6px,#e6eaf0 6px,#e6eaf0 12px); color:var(--muted); cursor:default; text-align:center; padding-top:28px; }

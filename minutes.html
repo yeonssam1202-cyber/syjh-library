@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>회의록 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=27"></script>
+<script src="guard.js?v=28"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --ok:#2f6b3a;
           --navy:#14305c; --head:#dde3f4; }
@@ -27,7 +27,7 @@
   /* 목록 */
   .list { display:flex; flex-direction:column; gap:10px; }
   .card { display:block; background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; color:inherit; text-decoration:none; }
-  .card:hover { border-color:var(--accent); }
+  @media (hover:hover) and (pointer:fine) { .card:hover { border-color:var(--accent); } }
   .card .t { font-weight:600; font-size:17px; }
   .card .s { color:var(--muted); font-size:14px; margin-top:2px; }
   .badges { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
@@ -186,6 +186,6 @@
   </div>
 </dialog>
 
-<script src="minutes.js?v=21"></script>
+<script src="minutes.js?v=22"></script>
 </body>
 </html>

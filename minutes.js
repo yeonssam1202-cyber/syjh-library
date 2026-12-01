@@ -73,7 +73,8 @@ window.whenAuthed.then(function (me) {
   function ask(msg, okText, noText) {
     return new Promise(function (done) {
       var dlg = h('dialog'), box = h('div', { class: 'dlg' });
-      var finish = function (v) { dlg.close(); dlg.remove(); done(v); };
+      var answered = false;
+      var finish = function (v) { if (answered) return; answered = true; dlg.close(); setTimeout(function () { dlg.remove(); }, 200); done(v); };
       box.appendChild(h('div', { text: msg, style: 'white-space:pre-wrap;font-size:16px;line-height:1.6;margin-bottom:14px' }));
       var bar = h('div', { class: 'bar', style: 'margin:0' }, h('span', { class: 'sp' }));
       if (noText !== null) bar.appendChild(h('button', { class: 'ghost', type: 'button', text: noText || '취소', onclick: function () { finish(false); } }));

@@ -9,7 +9,8 @@
       p.textContent = msg; p.style.cssText = 'white-space:pre-wrap;margin-bottom:16px';
       var bar = document.createElement('div');
       bar.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
-      function finish(v) { dlg.close(); dlg.remove(); done(v); }
+      var answered = false;
+      function finish(v) { if (answered) return; answered = true; dlg.close(); setTimeout(function () { dlg.remove(); }, 200); done(v); }   // 사라지는 움직임이 끝난 뒤 치워요
       function mk(text, primary, v) {
         var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
         b.style.cssText = 'font:inherit;cursor:pointer;border-radius:8px;padding:10px 18px;min-height:44px;' +

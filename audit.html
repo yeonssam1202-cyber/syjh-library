@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>감사 보고서 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=27"></script>
+<script src="guard.js?v=28"></script>
 <link rel="stylesheet" href="common.css?v=5">
 <style>
   .list { display:flex; flex-direction:column; gap:10px; }
   .rcard { display:block; background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; color:inherit; text-decoration:none; }
-  .rcard:hover { border-color:var(--accent); }
+  @media (hover:hover) and (pointer:fine) { .rcard:hover { border-color:var(--accent); } }
   .rcard .t { font-weight:600; font-size:17px; }
   .rcard .s { color:var(--muted); font-size:14px; margin-top:2px; }
   .badges { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }

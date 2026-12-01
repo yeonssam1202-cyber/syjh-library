@@ -40,7 +40,19 @@
   dialog { border:0; border-radius:14px; box-shadow:0 16px 48px rgba(20,48,92,.28); overscroll-behavior:contain; }
   dialog::backdrop { background:rgba(20,48,92,.45); }
   dialog[open] { transition:opacity 200ms var(--ease-out), transform 200ms var(--ease-out); opacity:1; transform:none; }
-  @starting-style { dialog[open] { opacity:0; transform:scale(.97); } }
+  dialog[open]::backdrop { transition:opacity 200ms ease; }
+  /* 닫힐 때는 열릴 때보다 빠르게(140ms) 같은 길로 사라져요. 지원하지 않는 브라우저(아이폰 사파리 등)는 바로 닫혀요 */
+  @supports (overlay:auto) {
+    dialog { opacity:0; transform:scale(.97); transition:opacity 140ms var(--ease-out), transform 140ms var(--ease-out), overlay 140ms, display 140ms; transition-behavior:allow-discrete; }
+    dialog[open] { opacity:1; transform:none; transition:opacity 200ms var(--ease-out), transform 200ms var(--ease-out), overlay 200ms, display 200ms; transition-behavior:allow-discrete; }
+    dialog::backdrop { opacity:0; transition:opacity 140ms ease, overlay 140ms, display 140ms; transition-behavior:allow-discrete; }
+    dialog[open]::backdrop { opacity:1; transition:opacity 200ms ease, overlay 200ms, display 200ms; transition-behavior:allow-discrete; }
+  }
+  @starting-style { dialog[open] { opacity:0; transform:scale(.97); } dialog[open]::backdrop { opacity:0; } }
+
+  /* 저장·오류 안내는 툭 나타나지 않고 부드럽게 */
+  .notice.ok, .notice.err, .notice.show, .msg.ok, .msg.err { transition:opacity 200ms ease; }
+  @starting-style { .notice.ok, .notice.err, .notice.show, .msg.ok, .msg.err { opacity:0; } }
   form.dlg h2, form.dlg h3, .dlg h3 { color:var(--brand-ink); font-weight:800; }
 
   /* 버튼: 주요는 진하게, 보조는 테두리로 */
@@ -59,6 +71,11 @@
   }
   button:active:not(:disabled), .prep:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:scale(.97); }
   .cell:active:not(:disabled), .srow:active { transform:none; background-color:var(--tint); }
+  /* 버튼처럼 생긴 링크와 목록 카드도 누른 느낌이 나요(큰 카드는 더 살짝) */
+  a.ghost, a.primary, a.card, a.rcard { transition:transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease; }
+  a.ghost:active, a.primary:active { transform:scale(.97); }
+  a.card:active, a.rcard:active { transform:scale(.98); }
+  summary:active, a.ditem:active, .row > a:active { background-color:var(--tint); }
 
   /* 키보드로 움직일 때 지금 위치가 또렷하게 */
   a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
@@ -96,5 +113,5 @@
 /* 화면 움직임을 줄이는 설정을 쓰는 분께는 크기·위치 움직임을 없애요 */
 @media screen and (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-property:opacity, color, background-color, border-color !important; animation:none !important; scroll-behavior:auto !important; }
-  button:active, .prep:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active { transform:none !important; }
+  button:active, .prep:active, .todo a:active, .quick a:active, .kpi-c:active, .installtip .go:active, a.ghost:active, a.primary:active, a.card:active, a.rcard:active { transform:none !important; }
 }

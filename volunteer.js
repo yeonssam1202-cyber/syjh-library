@@ -141,7 +141,7 @@ window.whenAuthed.then(function (me) {
     var panel = h('div', { class: 'panel noprint', style: 'margin-top:12px' }, h('h2', { text: u.name + ' 님 봉사 활동 확인서' }),
       h('div', { class: 'hint', text: '임원이 확인한 달만 들어가요. 기간을 고르고 인쇄(또는 PDF 저장)한 뒤 위원장 서명을 받으세요.' }),
       h('div', { class: 'bar' }, h('span', { text: '기간' }), from, h('span', { text: '~' }), to, h('span', { class: 'sp' }), h('button', { class: 'primary', type: 'button', text: '인쇄 · PDF 저장', onclick: function () { window.print(); } })));
-    box.appendChild(panel); box.appendChild(out); draw(); box.scrollIntoView({ behavior: 'smooth' });
+    box.appendChild(panel); box.appendChild(out); draw(); box.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   app.appendChild(loadingBox());

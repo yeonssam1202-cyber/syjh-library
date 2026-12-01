@@ -12,23 +12,18 @@ window.whenAuthed.then(function (me) {
   function mine(p) { return isAdmin || p.created_by === me.id; }
 
   async function load() {
-    var a = await db.from('meeting_polls').select('*').order('created_at', { ascending: false }).limit(40);
+    // 투표·후보·표를 한 번에, 위원 명단은 동시에 불러와요
+    var res = await Promise.all([
+      db.from('meeting_polls').select('*, meeting_poll_options(*, meeting_poll_votes(option_id,user_id,user_name,answer))').order('created_at', { ascending: false }).limit(40),
+      db.from('profiles').select('id,name,position').eq('status', 'approved').order('name')
+    ]);
+    var a = res[0], r = res[1];
     if (a.error) throw a.error;
-    polls = a.data;
-    var ids = polls.map(function (p) { return p.id; });
-    options = []; votes = [];
-    if (ids.length) {
-      var b = await db.from('meeting_poll_options').select('*').in('poll_id', ids).order('opt_date').order('start_time');
-      if (b.error) throw b.error;
-      options = b.data;
-      var oids = options.map(function (o) { return o.id; });
-      if (oids.length) {
-        var c = await db.from('meeting_poll_votes').select('option_id,user_id,user_name,answer').in('option_id', oids);
-        if (c.error) throw c.error;
-        votes = c.data;
-      }
-    }
-    var r = await db.from('profiles').select('id,name,position').eq('status', 'approved').order('name');
+    polls = a.data; options = []; votes = [];
+    polls.forEach(function (p) {
+      (p.meeting_poll_options || []).forEach(function (o) { options.push(o); (o.meeting_poll_votes || []).forEach(function (v) { votes.push(v); }); });
+    });
+    options.sort(function (x, y) { var p = x.opt_date + (x.start_time || ''), q = y.opt_date + (y.start_time || ''); return p < q ? -1 : p > q ? 1 : 0; });
     roster = r.error ? [] : r.data.filter(function (m) { return m.position !== '자원봉사'; });
   }
   async function reload() { try { await load(); render(); } catch (x) { U.fail(x); } }

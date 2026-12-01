@@ -12,12 +12,15 @@ window.whenAuthed.then(function (me) {
   function mineEvent(e) { return isAdmin || e.created_by === me.id; }
 
   async function load() {
-    var a = await db.from('meeting_events').select('*').order('event_date', { ascending: false }).order('start_time', { ascending: false }).limit(60);
+    var res = await Promise.all([
+      db.from('meeting_events').select('*').order('event_date', { ascending: false }).order('start_time', { ascending: false }).limit(60),
+      db.from('meeting_rsvps').select('event_id,user_id,user_name,response,note'),
+      db.from('meetings').select('id,event_id,seq,status').not('event_id', 'is', null)
+    ]);
+    var a = res[0], b = res[1], c = res[2];
     if (a.error) throw a.error;
     events = a.data;
-    var b = await db.from('meeting_rsvps').select('event_id,user_id,user_name,response,note');
     rsvps = b.error ? [] : b.data;
-    var c = await db.from('meetings').select('id,event_id,seq,status').not('event_id', 'is', null);
     minutesBy = {}; if (!c.error) c.data.forEach(function (m) { minutesBy[m.event_id] = m; });
   }
 

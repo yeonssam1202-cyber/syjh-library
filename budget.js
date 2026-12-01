@@ -22,11 +22,17 @@ window.whenAuthed.then(function (me) {
     return map;
   }
   async function load() {
-    var a = await db.from('budget_items').select('*').eq('fiscal_year', year).order('sort_order');
+    var res = await Promise.all([
+      db.from('budget_items').select('*').eq('fiscal_year', year).order('sort_order'),
+      db.from('expenses').select('*, expense_receipts(id,path)').eq('fiscal_year', year).order('spent_on', { ascending: false })
+    ]);
+    var a = res[0], b = res[1];
     if (a.error) throw a.error;
-    var b = await db.from('expenses').select('*, expense_receipts(id,path)').eq('fiscal_year', year).order('spent_on', { ascending: false });
     if (b.error) throw b.error;
-    items = a.data; expenses = b.data; urls = await signed(expenses);
+    items = a.data; expenses = b.data;
+    // 영수증 그림 주소는 뒤에서 받아와요(금액·목록이 먼저 보여요)
+    var forYear = year;
+    signed(expenses).then(function (u) { if (forYear === year && Object.keys(u).length) { urls = u; render(); } }).catch(function () {});
   }
   async function reload() { try { await load(); render(); } catch (e) { U.fail(e); } }
 

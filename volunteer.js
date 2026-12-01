@@ -12,14 +12,17 @@ window.whenAuthed.then(function (me) {
   function shiftMonth(m, d) { var y = +m.slice(0, 4), mo = +m.slice(5, 7) - 1 + d; var dt = new Date(y, mo, 1); return dt.getFullYear() + '-' + U.pad(dt.getMonth() + 1); }
 
   async function load() {
-    var p = await db.from('profiles').select('id,name,position').eq('status', 'approved').order('name');
+    var r = monthRange(ym);
+    var res = await Promise.all([
+      db.from('profiles').select('id,name,position').eq('status', 'approved').order('name'),
+      db.from('shifts').select('user_id,shift_date,slot').gte('shift_date', r[0]).lte('shift_date', r[1]),
+      db.from('volunteer_hour_confirmations').select('*').eq('month', ym)
+    ]);
+    var p = res[0], s = res[1], c = res[2];
     if (p.error) throw p.error;
     vols = p.data.filter(function (x) { return x.position === '자원봉사' }).map(function (x) { return { id: x.id, name: x.name || '이름 없음' }; });
-    var r = monthRange(ym), today = U.today();
-    var s = await db.from('shifts').select('user_id,shift_date,slot').gte('shift_date', r[0]).lte('shift_date', r[1]);
     if (s.error) throw s.error;
     shifts = s.data;
-    var c = await db.from('volunteer_hour_confirmations').select('*').eq('month', ym);
     if (c.error) throw c.error;
     confs = c.data;
   }

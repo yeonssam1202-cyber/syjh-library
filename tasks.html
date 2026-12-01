@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>업무 목록 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=22"></script>
+<script src="guard.js?v=23"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --card:#fff; }
   * { box-sizing:border-box; margin:0; }
@@ -121,8 +121,11 @@ window.whenAuthed.then(function (me) {
   function canDelete(t) { return me.can("tasks_write") && (me.role === "admin" || t.created_by === me.id); }
 
   async function load() {
-    var m = await db.from("profiles").select("id,name").eq("status", "approved").order("name");
-    var t = await db.from("tasks").select("*, task_assignees(user_id, role)").order("created_at", { ascending: false });
+    var res = await Promise.all([
+      db.from("profiles").select("id,name").eq("status", "approved").order("name"),
+      db.from("tasks").select("*, task_assignees(user_id, role)").order("created_at", { ascending: false })
+    ]);
+    var m = res[0], t = res[1];
     if (m.error || t.error) {
       var msg = (m.error || t.error).message;
       notice(/relation .* does not exist|schema cache|Could not find/i.test(msg)

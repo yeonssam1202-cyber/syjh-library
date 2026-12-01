@@ -12,18 +12,18 @@
     var s = await client.auth.getSession();
     var user = s.data.session && s.data.session.user;
     if (!user) return null;
-    var r = await client.from("profiles").select("name,status,role,position,shift_manager").eq("id", user.id).maybeSingle();
-    if (r.error) r = await client.from("profiles").select("name,status,role,position").eq("id", user.id).maybeSingle();
-    if (r.error) r = await client.from("profiles").select("name,status,role").eq("id", user.id).maybeSingle();
+    // 내 정보와 직책별 권한표를 한꺼번에 불러와요(하나씩 기다리면 화면이 그만큼 늦게 떠요)
+    var both = await Promise.all([
+      client.from("profiles").select("name,status,role,position,shift_manager").eq("id", user.id).maybeSingle(),
+      client.from("role_permissions").select("position,perm,allowed")
+    ]);
+    var r = both[0], pr = both[1];
     // 연결 문제로 불러오지 못한 것과 "프로필이 없음(승인 대기)"을 구분해요. 연결 문제로 로그아웃시키지 않기 위해서예요.
     if (r.error && !r.data) return { id: user.id, status: "error", error: r.error.message, name: "", email: user.email, can: function () { return false; } };
     if (!r.data) return { id: user.id, status: "pending", name: "", email: user.email, can: function () { return false; } };
     var p = Object.assign({ id: user.id, position: "운영위원", email: user.email }, r.data), perms = {};
     // 직책별 이용 권한(관리자가 정함). 관리자는 모든 권한을 가집니다. 화면 표시용이며 실제 막는 것은 DB 규칙입니다.
-    if (p.status === "approved") {
-      var pr = await client.from("role_permissions").select("perm,allowed").eq("position", p.position);
-      if (!pr.error && pr.data) pr.data.forEach(function (x) { perms[x.perm] = x.allowed; });
-    }
+    if (p.status === "approved" && !pr.error && pr.data) pr.data.forEach(function (x) { if (x.position === p.position) perms[x.perm] = x.allowed; });
     p.isVolunteer = p.position === "자원봉사";
     // 근무 담당자로 지정된 위원은 직책과 상관없이 근무 변경을 승인할 수 있어요.
     // 자원봉사는 근무 변경을 승인할 수 없어요(담당자 표시가 있어도). 관리자는 항상 가능.

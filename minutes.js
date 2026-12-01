@@ -159,11 +159,14 @@ window.whenAuthed.then(function (me) {
 
   // ---------- 작성 ----------
   async function newDraft() {
-    await loadMembers();
-    var allSeq = await db.from('meetings').select('seq,kind'), seqBy = {};
+    var res = await Promise.all([
+      loadMembers(),
+      db.from('meetings').select('seq,kind'),
+      db.from('meetings').select('seq,place,meeting_attendees(user_id,position)')
+        .order('meeting_date', { ascending: false }).order('seq', { ascending: false }).limit(1)
+    ]);
+    var allSeq = res[1], last = res[2], seqBy = {};
     (allSeq.data || []).forEach(function (r) { seqBy[r.kind] = Math.max(seqBy[r.kind] || 0, r.seq); });
-    var last = await db.from('meetings').select('seq,place,meeting_attendees(user_id,position)')
-      .order('meeting_date', { ascending: false }).order('seq', { ascending: false }).limit(1);
     if (last.error) throw last.error;
     var prev = last.data && last.data[0], pos = {};
     if (prev) prev.meeting_attendees.forEach(function (a) { if (a.user_id) pos[a.user_id] = a.position; });

@@ -12,16 +12,17 @@ window.whenAuthed.then(function (me) {
   function mine(n) { return me.role === 'admin' || n.created_by === me.id; }
 
   async function load() {
-    var r = await db.from('notices').select('*').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(100);
+    var res = await Promise.all([
+      db.from('notices').select('*').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(100),
+      db.from('notice_reads').select('notice_id,user_id,read_at').limit(5000),
+      members.length ? Promise.resolve(null) : db.from('profiles').select('id,name').eq('status', 'approved')
+    ]);
+    var r = res[0], rd = res[1], m = res[2];
     if (r.error) throw r.error;
     list = r.data;
     // 읽음 기록(표가 아직 없으면 읽음 기능만 빠진 채 계속 동작)
-    var rd = await db.from('notice_reads').select('notice_id,user_id,read_at').limit(5000);
     reads = rd.error ? [] : rd.data;
-    if (!members.length) {
-      var m = await db.from('profiles').select('id,name').eq('status', 'approved');
-      members = m.error ? [] : m.data.map(function (x) { return { id: x.id, name: x.name || '이름 없음' }; });
-    }
+    if (m) members = m.error ? [] : m.data.map(function (x) { return { id: x.id, name: x.name || '이름 없음' }; });
   }
   function isRead(n) { return n.created_by === me.id || reads.some(function (r) { return r.notice_id === n.id && r.user_id === me.id; }); }
   function readersOf(n) { return reads.filter(function (r) { return r.notice_id === n.id; }); }

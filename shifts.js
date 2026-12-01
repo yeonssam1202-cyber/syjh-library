@@ -26,23 +26,30 @@ window.whenAuthed.then(function (me) {
 
   // ---------- 데이터 ----------
   async function loadAll() {
-    var a = await db.from('shift_settings').select('*').eq('id', 1).maybeSingle();
+    // 설정·위원 명단·이번 주 근무를 동시에 불러와요(근무 조회는 설정에 의존하지 않아요)
+    var res = await Promise.all([
+      db.from('shift_settings').select('*').eq('id', 1).maybeSingle(),
+      members.length ? Promise.resolve(null) : db.from('profiles').select('id,name').eq('status', 'approved').order('name'),
+      loadWeek()
+    ]);
+    var a = res[0], m = res[1];
     if (a.error) throw a.error;
     if (a.data) settings = { slots: a.data.slots, closed_days: a.data.closed_days, required: a.data.required };
-    if (!members.length) {
-      var m = await db.from('profiles').select('id,name').eq('status', 'approved').order('name');
+    if (m) {
       if (m.error) throw m.error;
       members = m.data.map(function (x) { return { id: x.id, name: x.name || '이름 없음' }; });
     }
-    await loadWeek();
   }
   async function loadWeek() {
-    var s = await db.from('shifts').select('*').gte('shift_date', U.ymd(weekStart)).lte('shift_date', U.ymd(addDays(weekStart, 6))).order('created_at');
+    var res = await Promise.all([
+      db.from('shifts').select('*').gte('shift_date', U.ymd(weekStart)).lte('shift_date', U.ymd(addDays(weekStart, 6))).order('created_at'),
+      db.from('shift_change_requests').select('*').order('created_at', { ascending: false }).limit(80),
+      db.from('shift_history').select('*').order('happened_at', { ascending: false }).limit(histLimit + 1)
+    ]);
+    var s = res[0], q = res[1], hq = res[2];
     if (s.error) throw s.error;
     shifts = s.data;
-    var q = await db.from('shift_change_requests').select('*').order('created_at', { ascending: false }).limit(80);
     requests = q.error ? [] : q.data;     // 표가 아직 없으면(SQL 미적용) 변경 요청 기능만 빠진 채 계속 동작
-    var hq = await db.from('shift_history').select('*').order('happened_at', { ascending: false }).limit(histLimit + 1);
     history = hq.error ? [] : hq.data;
   }
   async function refresh() { try { await loadWeek(); render(); if (openCellKey && $('cell-dlg').open) fillCell(); } catch (e) { U.fail(e); } }

@@ -11,74 +11,11 @@ window.whenAuthed.then(async function (me) {
   // 각 항목은 따로 불러와서, 아직 준비 안 된 기능이 있어도 홈은 계속 보여요.
   async function safe(p, fallback) { try { var r = await p; return r.error ? fallback : r.data; } catch (e) { return fallback; } }
 
-  var todo = [];            // {text, href, warn}
   var weekEnd = U.ymd(new Date(Date.now() + 14 * 86400000));
+  // 불러온 것부터 채워요. 값이 아직 없으면(undefined) "불러오는 중"으로 보여 줘요.
+  var D = {};
 
-  app.appendChild(loadingBox());      // 불러오는 동안 표시
-  var res = await Promise.all([
-    safe(db.from('notices').select('id,title,pinned,created_by,created_by_name,created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(4), []),
-    safe(db.from('notice_reads').select('notice_id').eq('user_id', me.id), []),
-    safe(db.from('meeting_events').select('*').gte('event_date', today).order('event_date').order('start_time').limit(1), []),
-    safe(db.from('shifts').select('id,shift_date,slot').eq('user_id', me.id).gte('shift_date', today).lte('shift_date', weekEnd).order('shift_date'), []),
-    safe(db.from('tasks').select('id,title,status,due_date,task_assignees(user_id,role)').neq('status', 'done').limit(200), []),
-    safe(db.from('meetings').select('id,seq,kind,meeting_date,status,meeting_attendees(id,user_id,attended),meeting_signatures(attendee_id),meeting_reviews(attendee_id,content_hash)').in('status', ['draft', 'signing']), []),
-    isApprover ? safe(db.from('shift_change_requests').select('id').eq('status', 'pending'), []) : Promise.resolve([]),
-    me.role === 'admin' ? safe(db.from('profiles').select('id').eq('status', 'pending'), []) : Promise.resolve([])
-  ]);
-  var notices = res[0], myReads = {}, events = res[2], myShifts = res[3], allTasks = res[4], meetings = res[5], pendReq = res[6], pendMem = res[7];
-  res[1].forEach(function (r) { myReads[r.notice_id] = true; });
-
-  // ----- 내 업무 -----
-  var myTasks = allTasks.filter(function (t) { return t.task_assignees.some(function (a) { return a.user_id === me.id; }); })
-    .sort(function (a, b) { if (a.due_date && b.due_date) return a.due_date < b.due_date ? -1 : 1; return a.due_date ? -1 : b.due_date ? 1 : 0; });
-  var late = myTasks.filter(function (t) { return t.due_date && t.due_date < today; });
-
-  // ----- 해야 할 일 -----
-  var recheck = [];
-  meetings.forEach(function (m) {
-    var mine = m.meeting_attendees.filter(function (a) { return a.user_id === me.id && a.attended; })[0];
-    if (!mine) return;
-    var label = '제' + m.seq + '차 ' + m.kind + ' (' + md(m.meeting_date) + ')';
-    if (m.status === 'signing' && !m.meeting_signatures.some(function (s) { return s.attendee_id === mine.id; }))
-      todo.push({ text: label + ' 회의록에 서명해 주세요', href: 'minutes.html?id=' + m.id, warn: true });
-    var myRv = m.meeting_reviews.filter(function (r) { return r.attendee_id === mine.id; })[0];
-    if (m.status === 'draft' && !myRv)
-      todo.push({ text: label + ' 회의록을 검토해 주세요', href: 'minutes.html?id=' + m.id });
-    if (m.status === 'draft' && myRv) recheck.push({ m: m, rv: myRv, label: label });      // 검토했어도 그 뒤 내용이 바뀌었는지 아래에서 확인
-  });
-  // 검토한 뒤에 회의록이 수정됐으면 다시 검토하라고 알려요(수정 → 재검토가 이어지게)
-  await Promise.all(recheck.map(async function (x) {
-    try {
-      var hr = await db.rpc('meeting_content_hash', { mid: x.m.id });
-      if (!hr.error && hr.data && hr.data !== x.rv.content_hash) todo.push({ text: x.label + ' 회의록이 수정됐어요. 다시 검토해 주세요', href: 'minutes.html?id=' + x.m.id, warn: true });
-    } catch (e) {}
-  }));
-  var unreadN = notices.filter(function (n) { return n.created_by !== me.id && !myReads[n.id]; });
-  if (unreadN.length) todo.push({ text: '새 공지 ' + unreadN.length + '건을 아직 읽지 않았어요', href: 'notices.html' });
-  if (pendReq.length) todo.push({ text: '승인할 근무 변경 요청이 ' + pendReq.length + '건 있어요', href: 'shifts.html', warn: true });
-  if (pendMem.length) todo.push({ text: '승인을 기다리는 가입 신청이 ' + pendMem.length + '건 있어요', href: 'members.html', warn: true });
-  if (late.length) todo.push({ text: '마감이 지난 내 업무가 ' + late.length + '건 있어요', href: 'tasks.html', warn: true });
-
-  var ev = events[0], rsvps = [];
-  if (ev) {
-    rsvps = await safe(db.from('meeting_rsvps').select('user_id,user_name,response').eq('event_id', ev.id), []);
-    var mineR = rsvps.filter(function (r) { return r.user_id === me.id; })[0];
-    if (!me.isVolunteer && !mineR) todo.push({ text: md(ev.event_date) + ' ' + ev.title + ' 참석 여부를 알려 주세요', href: '#next' });
-  }
-
-  // 투표할 날짜 투표가 있으면 알려 줘요(재적 위원만). 표가 아직 없으면 조용히 건너뛰어요.
-  if (!me.isVolunteer) {
-    var openPolls = await safe(db.from('meeting_polls').select('id,title').eq('status', 'open'), []);
-    if (openPolls.length) {
-      var popts = await safe(db.from('meeting_poll_options').select('id,poll_id').in('poll_id', openPolls.map(function (p) { return p.id; })), []);
-      var pv = popts.length ? await safe(db.from('meeting_poll_votes').select('option_id').eq('user_id', me.id).in('option_id', popts.map(function (o) { return o.id; })), []) : [];
-      var voted = {}; pv.forEach(function (v) { voted[v.option_id] = 1; });
-      var pending = openPolls.filter(function (p) { return !popts.some(function (o) { return o.poll_id === p.id && voted[o.id]; }); });
-      if (pending.length) todo.push({ text: '"' + pending[0].title + '"에 가능한 날짜를 골라 주세요' + (pending.length > 1 ? ' (외 ' + (pending.length - 1) + '건)' : ''), href: 'poll.html', warn: true });
-    }
-  }
-
-  // ----- 화면 -----
+  // ----- 화면 틀 (서버를 기다리지 않고 바로 보여 줘요) -----
   app.textContent = '';
   app.appendChild(h('div', { class: 'hero' },
     h('div', null, h('div', { class: 'hi', text: (me.name || '위원') + ' 님, 안녕하세요' }),
@@ -96,18 +33,11 @@ window.whenAuthed.then(async function (me) {
     app.appendChild(card);
   })();
 
-  // 한눈에 보는 숫자 (누르면 해당 화면으로)
-  var minutesN = todo.filter(function (t) { return t.href.indexOf('minutes.html') === 0; }).length;
-  function kpi(n, label, href, tone) { return h('a', { class: 'kpi-c ' + tone + (n > 0 ? ' on' : ''), href: href }, h('b', { text: String(n) }), h('span', { text: label })); }
-  app.appendChild(h('div', { class: 'kpi' },
-    kpi(minutesN, '확인할 회의록', 'minutes.html', 'red'), kpi(unreadN.length, '안 읽은 공지', 'notices.html', 'blue'),
-    kpi(myTasks.length, '내 업무(진행 중)', 'tasks.html', 'purple'), kpi(myShifts.length, '내 근무(2주)', 'shifts.html', 'green')));
-
+  var kpiBox = h('div', { class: 'kpi' });
+  app.appendChild(kpiBox);
   app.appendChild(h('h2', { class: 'sec', text: '지금 확인할 일' }));
-  if (todo.length) app.appendChild(h('div', { class: 'todo' }, todo.map(function (t) {
-    return h('a', { href: t.href, class: t.warn ? 'warn' : '' }, h('span', { text: t.text }), h('span', { class: 'go', text: '보기' }));
-  })));
-  else app.appendChild(h('div', { class: 'allclear', text: '✓ 지금 확인할 일이 없어요.' }));
+  var todoBox = h('div', { 'aria-live': 'polite' });
+  app.appendChild(todoBox);
 
   // 자주 하는 일
   var openCalHook = null;
@@ -142,7 +72,7 @@ window.whenAuthed.then(async function (me) {
         safe(db.from('shifts').select('user_id,name,shift_date,slot').gte('shift_date', a).lte('shift_date', last).order('slot'), []),
         safe(db.from('calendar_items').select('*').lte('item_date', last).gte('end_date', a).order('start_time'), [])
       ]);
-      data = { events: r[0], tasks: r[1], shifts: r[2], cal: r[3] };
+      return { events: r[0], tasks: r[1], shifts: r[2], cal: r[3] };
     }
     function itemsOn(ymd) {
       var items = [];
@@ -185,9 +115,9 @@ window.whenAuthed.then(async function (me) {
       var head = h('div', { class: 'calhead' },
         h('div', { class: 'ttl', text: y + '년 ' + (m + 1) + '월' }),
         h('div', { class: 'nav' },
-          h('button', { class: 'ghost', type: 'button', 'aria-label': '이전 달', text: '‹', onclick: function () { cur = new Date(y, m - 1, 1); change(); } }),
+          h('button', { class: 'ghost', type: 'button', 'aria-label': '이전 달', text: '‹', onclick: function () { cur = new Date(y, m - 1, 1); data = { events: [], tasks: [], shifts: [], cal: [] }; change(); } }),
           h('button', { class: 'ghost', type: 'button', text: '오늘', onclick: function () { cur = new Date(); cur.setDate(1); sel = today; change(); } }),
-          h('button', { class: 'ghost', type: 'button', 'aria-label': '다음 달', text: '›', onclick: function () { cur = new Date(y, m + 1, 1); change(); } })));
+          h('button', { class: 'ghost', type: 'button', 'aria-label': '다음 달', text: '›', onclick: function () { cur = new Date(y, m + 1, 1); data = { events: [], tasks: [], shifts: [], cal: [] }; change(); } })));
       var legend = h('div', { class: 'legend2' },
         h('span', null, h('span', { class: 'dot ev' }), ' 회의'), h('span', null, h('span', { class: 'dot cal' }), ' 공유 일정'), h('span', null, h('span', { class: 'dot task' }), ' 업무 마감'), h('span', null, h('span', { class: 'dot shift' }), ' 근무 (내 근무는 굵게)'));
       var left = h('div', { class: 'calmain' }, head, grid, legend);
@@ -218,7 +148,14 @@ window.whenAuthed.then(async function (me) {
       else right.appendChild(h('div', { class: 'hint', style: 'margin-top:10px', text: '공유 일정은 재적 위원이 추가할 수 있어요.' }));
       box.appendChild(left); box.appendChild(right);
     }
-    async function change() { await loadMonth(); draw(); }
+    var monthReq = 0;
+    async function change() {
+      var n = ++monthReq;
+      draw();                                             // 달력 틀은 바로 보여 주고
+      var d = await loadMonth();
+      if (n !== monthReq) return;                         // 그 사이 다른 달로 넘어갔으면 버려요
+      data = d; draw();
+    }
     change();
 
     // ----- 공유 일정 추가 · 고치기 -----
@@ -262,53 +199,169 @@ window.whenAuthed.then(async function (me) {
     };
   }
 
-  // 다음 회의
-  var next = h('div', { class: 'card2', id: 'next' }, h('h2', null, '다음 회의', h('a', { href: 'schedule.html', text: '일정 전체' })));
-  if (!ev) next.appendChild(h('div', { class: 'hint', text: '등록된 다음 회의 일정이 없어요.' }));
-  else {
-    var cnt = { '참석': 0, '불참': 0, '미정': 0 }; rsvps.forEach(function (r) { cnt[r.response]++; });
-    next.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: md(ev.event_date) + ' · ' + ev.title + ' (' + dday(ev.event_date) + ')' }),
-      h('div', { class: 's', text: (hm(ev.start_time) ? hm(ev.start_time) + (hm(ev.end_time) ? '~' + hm(ev.end_time) : '') + ' · ' : '') + (ev.place || '장소 미정') }),
-      ev.agenda ? h('div', { class: 's', style: 'white-space:pre-wrap', text: ev.agenda }) : null,
-      h('div', { class: 'chips' }, h('span', { class: 'badge gold', text: '참석 ' + cnt['참석'] }), h('span', { class: 'badge', text: '불참 ' + cnt['불참'] }), h('span', { class: 'badge', text: '미정 ' + cnt['미정'] }))));
-    if (!me.isVolunteer) {
-      var mine2 = rsvps.filter(function (r) { return r.user_id === me.id; })[0];
-      var box = h('div', { class: 'bar rsvp', style: 'margin:8px 0 0' }, h('span', { class: 'hint', text: '내 응답: ' }));
-      ['참석', '불참', '미정'].forEach(function (r) {
-        box.appendChild(h('button', { class: 'ghost' + (mine2 && mine2.response === r ? ' sel' : ''), type: 'button', text: r, onclick: actOnce(async function () {
-          var x = await db.from('meeting_rsvps').upsert({ event_id: ev.id, user_id: me.id, response: r }, { onConflict: 'event_id,user_id' });
-          if (x.error) { U.fail(x.error); return; }
-          U.notice('ok', '"' + r + '"으로 응답했어요.'); setTimeout(function () { location.reload(); }, 600);
-        }) }));
-      });
-      next.appendChild(box);
-    }
+  // ----- 다음 회의 · 최근 공지 · 내 근무 · 내 업무 -----
+  var colsBox = h('div', { class: 'cols' });
+  app.appendChild(colsBox);
+
+  function waiting() { return h('div', { class: 'hint', text: '불러오는 중…' }); }
+  function myTaskList() {
+    if (!D.tasks) return undefined;
+    return D.tasks.filter(function (t) { return t.task_assignees.some(function (a) { return a.user_id === me.id; }); })
+      .sort(function (a, b) { if (a.due_date && b.due_date) return a.due_date < b.due_date ? -1 : 1; return a.due_date ? -1 : b.due_date ? 1 : 0; });
+  }
+  function unreadList() {
+    if (!D.notices) return undefined;
+    var read = {}; D.notices.reads.forEach(function (r) { read[r.notice_id] = true; });
+    return D.notices.list.filter(function (n) { return n.created_by !== me.id && !read[n.id]; });
   }
 
-  // 최근 공지
-  var nb = h('div', { class: 'card2' }, h('h2', null, '최근 공지', h('a', { href: 'notices.html', text: '전체' })));
-  if (!notices.length) nb.appendChild(h('div', { class: 'hint', text: '아직 공지가 없어요.' }));
-  notices.slice(0, 4).forEach(function (n) {
-    var unread = n.created_by !== me.id && !myReads[n.id];
-    nb.appendChild(h('div', { class: 'row' }, h('a', { href: 'notices.html', style: 'color:inherit;text-decoration:none' },
-      h('div', { class: 't' }, (n.pinned ? '📌 ' : '') + n.title, unread ? h('span', { class: 'nbadge', text: '새 글' }) : null),
-      h('div', { class: 's', text: (n.created_by_name || '') + ' · ' + md(n.created_at.slice(0, 10)) }))));
-  });
+  // 지금까지 도착한 정보로 할 일을 만들어요
+  function buildTodo() {
+    var todo = [];
+    (D.meetings || []).forEach(function (m) {
+      var mine = m.meeting_attendees.filter(function (a) { return a.user_id === me.id && a.attended; })[0];
+      if (!mine) return;
+      var label = '제' + m.seq + '차 ' + m.kind + ' (' + md(m.meeting_date) + ')';
+      if (m.status === 'signing' && !m.meeting_signatures.some(function (s) { return s.attendee_id === mine.id; }))
+        todo.push({ text: label + ' 회의록에 서명해 주세요', href: 'minutes.html?id=' + m.id, warn: true });
+      if (m.status === 'draft' && !m.meeting_reviews.some(function (r) { return r.attendee_id === mine.id; }))
+        todo.push({ text: label + ' 회의록을 검토해 주세요', href: 'minutes.html?id=' + m.id });
+    });
+    (D.recheck || []).forEach(function (t) { todo.push(t); });
+    var unread = unreadList();
+    if (unread && unread.length) todo.push({ text: '새 공지 ' + unread.length + '건을 아직 읽지 않았어요', href: 'notices.html' });
+    if (D.pendReq && D.pendReq.length) todo.push({ text: '승인할 근무 변경 요청이 ' + D.pendReq.length + '건 있어요', href: 'shifts.html', warn: true });
+    if (D.pendMem && D.pendMem.length) todo.push({ text: '승인을 기다리는 가입 신청이 ' + D.pendMem.length + '건 있어요', href: 'members.html', warn: true });
+    var mt = myTaskList() || [], late = mt.filter(function (t) { return t.due_date && t.due_date < today; });
+    if (late.length) todo.push({ text: '마감이 지난 내 업무가 ' + late.length + '건 있어요', href: 'tasks.html', warn: true });
+    var ev = D.events && D.events[0];
+    if (ev && !me.isVolunteer && !(ev.meeting_rsvps || []).some(function (r) { return r.user_id === me.id; }))
+      todo.push({ text: md(ev.event_date) + ' ' + ev.title + ' 참석 여부를 알려 주세요', href: '#next' });
+    if (D.polls && !me.isVolunteer) {
+      var pending = D.polls.filter(function (p) { return !(p.meeting_poll_options || []).some(function (o) { return (o.meeting_poll_votes || []).some(function (v) { return v.user_id === me.id; }); }); });
+      if (pending.length) todo.push({ text: '"' + pending[0].title + '"에 가능한 날짜를 골라 주세요' + (pending.length > 1 ? ' (외 ' + (pending.length - 1) + '건)' : ''), href: 'poll.html', warn: true });
+    }
+    return todo;
+  }
 
-  // 내 근무
-  var sb = h('div', { class: 'card2' }, h('h2', null, '내 근무 (앞으로 2주)', h('a', { href: 'shifts.html', text: '근무표 보기' })));
-  if (!myShifts.length) sb.appendChild(h('div', { class: 'hint', text: '예정된 내 근무가 없어요.' }));
-  myShifts.forEach(function (s) { sb.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: md(s.shift_date) + ' ' + s.slot }), h('div', { class: 's', text: dday(s.shift_date) }))); });
+  function paintTop() {
+    var todo = buildTodo(), unread = unreadList(), mt = myTaskList();
+    var minutesN = D.meetings && D.recheck ? todo.filter(function (t) { return t.href.indexOf('minutes.html') === 0; }).length : undefined;
+    function kpi(n, label, href, tone) { return h('a', { class: 'kpi-c ' + tone + (n > 0 ? ' on' : ''), href: href }, h('b', { text: n === undefined ? '…' : String(n) }), h('span', { text: label })); }
+    kpiBox.textContent = '';
+    kpiBox.appendChild(kpi(minutesN, '확인할 회의록', 'minutes.html', 'red'));
+    kpiBox.appendChild(kpi(unread && unread.length, '안 읽은 공지', 'notices.html', 'blue'));
+    kpiBox.appendChild(kpi(mt && mt.length, '내 업무(진행 중)', 'tasks.html', 'purple'));
+    kpiBox.appendChild(kpi(D.shifts && D.shifts.length, '내 근무(2주)', 'shifts.html', 'green'));
 
-  // 내 업무
-  var tb = h('div', { class: 'card2' }, h('h2', null, '내 업무', h('a', { href: 'tasks.html', text: '업무 목록' })));
-  if (!myTasks.length) tb.appendChild(h('div', { class: 'hint', text: '내가 맡은 진행 중인 업무가 없어요.' }));
-  myTasks.slice(0, 5).forEach(function (t) {
-    var role = t.task_assignees.filter(function (a) { return a.user_id === me.id; })[0];
-    tb.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: t.title }),
-      h('div', { class: 's' }, (role && role.role === 'main' ? '메인 담당' : '보조 담당') + (t.due_date ? ' · 마감 ' + md(t.due_date) + ' (' + dday(t.due_date) + ')' : ''))));
-  });
-  if (myTasks.length > 5) tb.appendChild(h('div', { class: 'hint', text: '외 ' + (myTasks.length - 5) + '건' }));
+    var loading = ['notices', 'events', 'tasks', 'meetings', 'recheck', 'pendReq', 'pendMem', 'polls'].some(function (k) { return D[k] === undefined; });
+    todoBox.textContent = '';
+    if (todo.length) todoBox.appendChild(h('div', { class: 'todo' }, todo.map(function (t) {
+      return h('a', { href: t.href, class: t.warn ? 'warn' : '' }, h('span', { text: t.text }), h('span', { class: 'go', text: '보기' }));
+    })));
+    if (loading) todoBox.appendChild(h('div', { class: 'hint', style: 'margin-bottom:16px', text: '확인하는 중…' }));
+    else if (!todo.length) todoBox.appendChild(h('div', { class: 'allclear', text: '✓ 지금 확인할 일이 없어요.' }));
+  }
 
-  app.appendChild(h('div', { class: 'cols' }, h('div', { style: 'display:flex;flex-direction:column;gap:14px' }, next, sb), h('div', { style: 'display:flex;flex-direction:column;gap:14px' }, nb, tb)));
+  function paintCards() {
+    // 다음 회의
+    var next = h('div', { class: 'card2', id: 'next' }, h('h2', null, '다음 회의', h('a', { href: 'schedule.html', text: '일정 전체' })));
+    var ev = D.events && D.events[0];
+    if (!D.events) next.appendChild(waiting());
+    else if (!ev) next.appendChild(h('div', { class: 'hint', text: '등록된 다음 회의 일정이 없어요.' }));
+    else {
+      var rsvps = ev.meeting_rsvps || [], cnt = { '참석': 0, '불참': 0, '미정': 0 }; rsvps.forEach(function (r) { cnt[r.response]++; });
+      next.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: md(ev.event_date) + ' · ' + ev.title + ' (' + dday(ev.event_date) + ')' }),
+        h('div', { class: 's', text: (hm(ev.start_time) ? hm(ev.start_time) + (hm(ev.end_time) ? '~' + hm(ev.end_time) : '') + ' · ' : '') + (ev.place || '장소 미정') }),
+        ev.agenda ? h('div', { class: 's', style: 'white-space:pre-wrap', text: ev.agenda }) : null,
+        h('div', { class: 'chips' }, h('span', { class: 'badge gold', text: '참석 ' + cnt['참석'] }), h('span', { class: 'badge', text: '불참 ' + cnt['불참'] }), h('span', { class: 'badge', text: '미정 ' + cnt['미정'] }))));
+      if (!me.isVolunteer) {
+        var mine2 = rsvps.filter(function (r) { return r.user_id === me.id; })[0];
+        var box = h('div', { class: 'bar rsvp', style: 'margin:8px 0 0' }, h('span', { class: 'hint', text: '내 응답: ' }));
+        ['참석', '불참', '미정'].forEach(function (r) {
+          box.appendChild(h('button', { class: 'ghost' + (mine2 && mine2.response === r ? ' sel' : ''), type: 'button', text: r, onclick: actOnce(async function () {
+            var x = await db.from('meeting_rsvps').upsert({ event_id: ev.id, user_id: me.id, response: r }, { onConflict: 'event_id,user_id' });
+            if (x.error) { U.fail(x.error); return; }
+            // 화면 전체를 다시 불러오지 않고 내 응답만 바꿔 보여 줘요
+            ev.meeting_rsvps = rsvps.filter(function (v) { return v.user_id !== me.id; }).concat([{ user_id: me.id, user_name: me.name, response: r }]);
+            paintTop(); paintCards(); U.notice('ok', '"' + r + '"으로 응답했어요.');
+          }) }));
+        });
+        next.appendChild(box);
+      }
+    }
+
+    // 최근 공지
+    var nb = h('div', { class: 'card2' }, h('h2', null, '최근 공지', h('a', { href: 'notices.html', text: '전체' })));
+    if (!D.notices) nb.appendChild(waiting());
+    else {
+      var unreadIds = {}; unreadList().forEach(function (n) { unreadIds[n.id] = true; });
+      if (!D.notices.list.length) nb.appendChild(h('div', { class: 'hint', text: '아직 공지가 없어요.' }));
+      D.notices.list.slice(0, 4).forEach(function (n) {
+        nb.appendChild(h('div', { class: 'row' }, h('a', { href: 'notices.html', style: 'color:inherit;text-decoration:none' },
+          h('div', { class: 't' }, (n.pinned ? '📌 ' : '') + n.title, unreadIds[n.id] ? h('span', { class: 'nbadge', text: '새 글' }) : null),
+          h('div', { class: 's', text: (n.created_by_name || '') + ' · ' + md(n.created_at.slice(0, 10)) }))));
+      });
+    }
+
+    // 내 근무
+    var sb = h('div', { class: 'card2' }, h('h2', null, '내 근무 (앞으로 2주)', h('a', { href: 'shifts.html', text: '근무표 보기' })));
+    if (!D.shifts) sb.appendChild(waiting());
+    else {
+      if (!D.shifts.length) sb.appendChild(h('div', { class: 'hint', text: '예정된 내 근무가 없어요.' }));
+      D.shifts.forEach(function (s) { sb.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: md(s.shift_date) + ' ' + s.slot }), h('div', { class: 's', text: dday(s.shift_date) }))); });
+    }
+
+    // 내 업무
+    var tb = h('div', { class: 'card2' }, h('h2', null, '내 업무', h('a', { href: 'tasks.html', text: '업무 목록' })));
+    var myTasks = myTaskList();
+    if (!myTasks) tb.appendChild(waiting());
+    else {
+      if (!myTasks.length) tb.appendChild(h('div', { class: 'hint', text: '내가 맡은 진행 중인 업무가 없어요.' }));
+      myTasks.slice(0, 5).forEach(function (t) {
+        var role = t.task_assignees.filter(function (a) { return a.user_id === me.id; })[0];
+        tb.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: t.title }),
+          h('div', { class: 's' }, (role && role.role === 'main' ? '메인 담당' : '보조 담당') + (t.due_date ? ' · 마감 ' + md(t.due_date) + ' (' + dday(t.due_date) + ')' : ''))));
+      });
+      if (myTasks.length > 5) tb.appendChild(h('div', { class: 'hint', text: '외 ' + (myTasks.length - 5) + '건' }));
+    }
+
+    colsBox.textContent = '';
+    colsBox.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px' }, next, sb));
+    colsBox.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px' }, nb, tb));
+  }
+
+  paintTop(); paintCards();
+
+  // ----- 불러오기: 모두 동시에 요청하고, 도착하는 대로 채워요 -----
+  function put(key, value) { D[key] = value; paintTop(); paintCards(); }
+  function get(key, promise) { return promise.then(function (v) { put(key, v); return v; }); }
+
+  Promise.all([
+    safe(db.from('notices').select('id,title,pinned,created_by,created_by_name,created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(4), []),
+    safe(db.from('notice_reads').select('notice_id').eq('user_id', me.id), [])
+  ]).then(function (r) { put('notices', { list: r[0], reads: r[1] }); });
+  get('events', safe(db.from('meeting_events').select('*, meeting_rsvps(user_id,user_name,response)').gte('event_date', today).order('event_date').order('start_time').limit(1), []));
+  get('shifts', safe(db.from('shifts').select('id,shift_date,slot').eq('user_id', me.id).gte('shift_date', today).lte('shift_date', weekEnd).order('shift_date'), []));
+  get('tasks', safe(db.from('tasks').select('id,title,status,due_date,task_assignees(user_id,role)').neq('status', 'done').limit(200), []));
+  get('pendReq', isApprover ? safe(db.from('shift_change_requests').select('id').eq('status', 'pending'), []) : Promise.resolve([]));
+  get('pendMem', me.role === 'admin' ? safe(db.from('profiles').select('id').eq('status', 'pending'), []) : Promise.resolve([]));
+  // 투표할 날짜 투표가 있으면 알려 줘요(재적 위원만). 투표·후보·내 표를 한 번에 받아요.
+  get('polls', me.isVolunteer ? Promise.resolve([]) : safe(db.from('meeting_polls').select('id,title,meeting_poll_options(id,meeting_poll_votes(user_id))').eq('status', 'open'), []));
+  get('meetings', safe(db.from('meetings').select('id,seq,kind,meeting_date,status,meeting_attendees(id,user_id,attended),meeting_signatures(attendee_id),meeting_reviews(attendee_id,content_hash)').in('status', ['draft', 'signing']), []))
+    .then(async function (meetings) {
+      // 검토한 뒤에 회의록이 수정됐으면 다시 검토하라고 알려요(수정 → 재검토가 이어지게)
+      var again = await Promise.all(meetings.map(async function (m) {
+        var mine = m.meeting_attendees.filter(function (a) { return a.user_id === me.id && a.attended; })[0];
+        var rv = mine && m.meeting_reviews.filter(function (r) { return r.attendee_id === mine.id; })[0];
+        if (m.status !== 'draft' || !rv) return null;
+        try {
+          var hr = await db.rpc('meeting_content_hash', { mid: m.id });
+          if (!hr.error && hr.data && hr.data !== rv.content_hash)
+            return { text: '제' + m.seq + '차 ' + m.kind + ' (' + md(m.meeting_date) + ') 회의록이 수정됐어요. 다시 검토해 주세요', href: 'minutes.html?id=' + m.id, warn: true };
+        } catch (e) {}
+        return null;
+      }));
+      put('recheck', again.filter(Boolean));
+    });
 });

@@ -4,7 +4,7 @@
   var base = me.src.replace(/guard\.js(\?.*)?$/, "");
   var loginUrl = base + "index.html";
   var hide = document.createElement("style");
-  hide.textContent = "html{visibility:hidden!important}";
+  hide.textContent = "html{visibility:hidden!important}html::after{content:'불러오는 중…';visibility:visible;position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#eceff5;color:#5b6476;font:16px -apple-system,'Malgun Gothic',sans-serif}";   // 확인하는 동안 흰 화면 대신 안내를 보여 줘요
   document.head.appendChild(hide);
 
   // ---- 보안 설정 ----
@@ -17,6 +17,9 @@
     c.content = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'";
     document.head.appendChild(c);
   })();
+
+  // 서버·라이브러리 주소에 미리 연결해 두면 첫 요청이 빨라져요
+  ["https://dowoaquhvgzerwagqvyu.supabase.co", "https://cdn.jsdelivr.net"].forEach(function (u) { var l = document.createElement("link"); l.rel = "preconnect"; l.href = u; l.crossOrigin = "anonymous"; document.head.appendChild(l); });
 
   // 폰 홈 화면에 추가할 때 쓰는 아이콘과 이름
   (function () {
@@ -31,6 +34,7 @@
     return new Promise(function (ok, fail) {
       var s = document.createElement("script");
       if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; }   // 내용이 바뀐 파일은 실행하지 않아요
+      s.async = false;                                  // 한꺼번에 내려받되, 실행은 넣은 순서대로
       s.src = src; s.onload = ok; s.onerror = fail;
       document.head.appendChild(s);
     });
@@ -221,16 +225,18 @@
 
   (async function () {
     try {
-      await load(base + "config.js");
-      await load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug");
-      await load(base + "auth.js?v=6");
-      await load(base + "dialogs.js?v=3");
-      await load(base + "states.js?v=2");
+      await Promise.all([
+        load(base + "config.js"),
+        load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js", "sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"),
+        load(base + "auth.js?v=7"),
+        load(base + "dialogs.js?v=3"),
+        load(base + "states.js?v=2")
+      ]);
       var p = Auth.configured ? await Auth.getProfile() : null;
       if (p && p.status === "error") { connProblem(); return; }          // 연결 문제: 로그인 화면으로 보내지 않고 다시 시도하게 해요
       if (!p || p.status !== "approved") { location.replace(loginUrl); return; }
       // 공통 가독성 스타일(화면별 스타일 위에 덮어씀)을 먼저 붙인 뒤 화면을 보여 줘요
-      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=5"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=6"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
       hide.remove();
       resolveAuthed(p);
       watchSession(p);

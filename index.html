@@ -42,6 +42,9 @@
   button { touch-action:manipulation; transition:transform 160ms cubic-bezier(.23,1,.32,1), background-color 150ms ease; }
   button:active:not(:disabled) { transform:scale(.97); }
   button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid #1f4b8f; outline-offset:2px; }
+  .linkbtn { min-height:44px; }
+  .agree input[type=checkbox] { width:24px; height:24px; flex:none; }
+  .pwshow { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:-6px 0 8px; padding:0 4px; background:none; border:0; color:#14305c; font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
   @media (prefers-reduced-motion:reduce) { button { transition:none; } button:active:not(:disabled) { transform:none; } }
 </style>
 </head>
@@ -215,6 +218,16 @@
     routeByStatus();
   }
 })();
+</script>
+<script>
+// 비밀번호 보기/가리기: 입력한 글자를 확인할 수 있게 해요(칸을 벗어나도 값은 그대로)
+[].slice.call(document.querySelectorAll('input[type=password]')).forEach(function (input) {
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'pwshow'; b.textContent = '비밀번호 보기'; b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-controls', input.id);
+  b.onclick = function () { var show = input.type === 'password'; input.type = show ? 'text' : 'password'; b.textContent = show ? '비밀번호 가리기' : '비밀번호 보기'; b.setAttribute('aria-pressed', show ? 'true' : 'false'); };
+  var next = input.nextElementSibling;
+  input.parentNode.insertBefore(b, next && next.className === 'hint' ? next.nextSibling : input.nextSibling);
+  if (input.form) input.form.addEventListener('submit', function () { input.type = 'password'; b.textContent = '비밀번호 보기'; b.setAttribute('aria-pressed', 'false'); }, true);
+});
 </script>
 </body>
 </html>

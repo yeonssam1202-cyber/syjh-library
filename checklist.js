@@ -6,6 +6,15 @@ window.whenAuthed.then(function (me) {
   var canEdit = me.can('checklist_edit') && !me.isVolunteer;   // 항목 추가·삭제·내용 수정
   var canCheck = !me.isVolunteer;                              // 완료 체크·담당자
   var items = [], members = [], phase = '', mineOnly = false, openOnly = false, editing = null;
+  // 고른 단계·보기 방식은 주소에 남겨서 새로고침하거나 링크로 보내도 그대로 보여요
+  var q = new URLSearchParams(location.search);
+  if (PHASES.some(function (p) { return p[0] === q.get('phase'); })) phase = q.get('phase');
+  mineOnly = q.get('mine') === '1'; openOnly = q.get('open') === '1';
+  function keepFilters() {
+    var u = new URL(location.href);
+    [['phase', phase], ['mine', mineOnly ? '1' : ''], ['open', openOnly ? '1' : '']].forEach(function (x) { if (x[1]) u.searchParams.set(x[0], x[1]); else u.searchParams.delete(x[0]); });
+    if (u.href !== location.href) history.replaceState(null, '', u);
+  }
 
   function days(a, b) { return Math.round((U.parseYmd(b) - U.parseYmd(a)) / 86400000); }
   function md(s) { var d = U.parseYmd(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; }
@@ -31,6 +40,7 @@ window.whenAuthed.then(function (me) {
     var late = items.filter(function (i) { return !i.done && i.due < today; }).length;
     var mine = items.filter(function (i) { return !i.done && i.assignee === me.id; }).length;
     var left = days(today, OPEN), y = window.scrollY;
+    keepFilters();
     app.textContent = '';
     app.appendChild(h('div', { class: 'top noprint' }, h('div', null, h('h1', { text: '개관 준비' })),
       canEdit ? h('button', { class: 'primary', type: 'button', text: '+ 할 일 추가', onclick: function () { openDlg(null); } }) : null));

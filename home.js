@@ -18,7 +18,7 @@ window.whenAuthed.then(async function (me) {
   // ----- 화면 틀 (서버를 기다리지 않고 바로 보여 줘요) -----
   app.textContent = '';
   app.appendChild(h('div', { class: 'hero' },
-    h('div', null, h('div', { class: 'hi', text: (me.name || '위원') + ' 님, 안녕하세요' }),
+    h('div', null, h('h1', { class: 'hi', text: (me.name || '위원') + ' 님, 안녕하세요' }),
       h('div', { class: 'sub', text: '쌍용더플래티넘장항 작은도서관 운영위원회 · ' + (me.role === 'admin' ? '관리자 · ' : '') + (me.position || '') + ' · ' + md(today) }))));
 
   // 폰에서 처음 쓰는 분께: 홈 화면에 추가하는 방법 안내 (닫으면 다시 안 보여요)
@@ -328,7 +328,7 @@ window.whenAuthed.then(async function (me) {
       if (!D.notices.list.length) nb.appendChild(h('div', { class: 'hint', text: '아직 공지가 없어요.' }));
       D.notices.list.slice(0, 4).forEach(function (n) {
         nb.appendChild(h('div', { class: 'row' }, h('a', { href: 'notices.html', style: 'color:inherit;text-decoration:none' },
-          h('div', { class: 't' }, (n.pinned ? '📌 ' : '') + n.title, unreadIds[n.id] ? h('span', { class: 'nbadge', text: '새 글' }) : null),
+          h('div', { class: 't' }, n.pinned ? h('span', { class: 'badge gold', style: 'margin-right:6px', text: '고정' }) : null, n.title, unreadIds[n.id] ? h('span', { class: 'nbadge', text: '새 글' }) : null),
           h('div', { class: 's', text: (n.created_by_name || '') + ' · ' + md(n.created_at.slice(0, 10)) }))));
       });
     }

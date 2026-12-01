@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>업무 목록 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=24"></script>
+<script src="guard.js?v=26"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --card:#fff; }
   * { box-sizing:border-box; margin:0; }
@@ -278,10 +278,18 @@ window.whenAuthed.then(function (me) {
     await load();
   };
 
+  // 고른 필터는 주소(?f=…)에 남겨서 새로고침하거나 링크로 보내도 그대로 보여요
+  function pressFilter() { Array.prototype.forEach.call($("filters").children, function (x) { x.setAttribute("aria-pressed", x.dataset.f === filter ? "true" : "false"); }); }
+  var asked = new URLSearchParams(location.search).get("f");
+  if (asked && Array.prototype.some.call($("filters").children, function (x) { return x.dataset.f === asked; })) filter = asked;
+  pressFilter();
   $("filters").onclick = function (e) {
     var b = e.target.closest("button[data-f]"); if (!b) return;
     filter = b.dataset.f;
-    Array.prototype.forEach.call($("filters").children, function (x) { x.setAttribute("aria-pressed", x === b); });
+    var u = new URL(location.href);
+    if (filter === "all") u.searchParams.delete("f"); else u.searchParams.set("f", filter);
+    history.replaceState(null, "", u);
+    pressFilter();
     render();
   };
 

@@ -79,6 +79,19 @@
   html { scroll-padding-bottom:100px; }          /* 아래 메뉴에 선택한 곳이 가리지 않게 */
   .primary, .ghost, .bar button { min-height:46px; font-size:16px; }
   h1 { font-size:23px; }
+  /* 누르는 곳은 손가락 크기(44px) 이상, 입력칸 글자는 16px (아이폰이 화면을 확대하지 않게) */
+  .chip, button, select, input[type=text], input[type=number], input[type=date], input[type=time], input[type=password], input[type=search], input[type=email] { min-height:44px; }
+  .ghost, .calhead .nav button, .weekbar button { min-width:44px; }
+  input[type=text], input[type=number], input[type=date], input[type=time], input[type=password], input[type=search], input[type=email], select, textarea { font-size:16px; }
+  summary { padding-top:10px !important; padding-bottom:10px !important; min-height:44px; box-sizing:border-box; }
+  .linkbtn, .card2 h2 a, .calday .ditem { min-height:44px; display:inline-flex; align-items:center; }
+  .calday .ditem { display:flex; }
+  .card2 h2 a { padding:0 6px; min-width:44px; justify-content:center; }
+  .ab-skip { min-height:44px; }
+}
+@media screen {
+  input[type=checkbox] { min-width:24px; min-height:24px; }
+  .ex > h2 { color:var(--brand-ink); font-weight:800; }
 }
 /* 화면 움직임을 줄이는 설정을 쓰는 분께는 크기·위치 움직임을 없애요 */
 @media screen and (prefers-reduced-motion:reduce) {

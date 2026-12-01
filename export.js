@@ -43,13 +43,13 @@ window.whenAuthed.then(function (me) {
     btn.disabled = false; btn.textContent = old;
   }
   function card(title, desc, opts, label, fn, adm) {
-    var b = h('button', { class: 'primary', type: 'button', text: label });
+    var b = h('button', { class: 'ghost', type: 'button', text: label });
     b.onclick = function () { run(b, fn); };
-    return h('div', { class: 'ex' + (adm ? ' adm' : '') }, h('h3', { text: title }), h('div', { class: 'd', text: desc }), opts ? h('div', { class: 'opts' }, opts) : null, b);
+    return h('div', { class: 'ex' + (adm ? ' adm' : '') }, h('h2', { text: title }), h('div', { class: 'd', text: desc }), opts ? h('div', { class: 'opts' }, opts) : null, b);
   }
 
-  var year = h('input', { type: 'number', min: '2020', max: '2100', value: String(new Date().getFullYear()), style: 'width:100px' });
-  var d1 = h('input', { type: 'date' }), d2 = h('input', { type: 'date' });
+  var year = h('input', { type: 'number', min: '2020', max: '2100', value: String(new Date().getFullYear()), style: 'width:100px', 'aria-label': '회계연도' });
+  var d1 = h('input', { type: 'date', 'aria-label': '시작 날짜' }), d2 = h('input', { type: 'date', 'aria-label': '끝 날짜' });
   d1.value = U.today().slice(0, 7) + '-01'; d2.value = U.today();
 
   var cards = [];

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>작은도서관 운영위원회 · 회원 승인</title>
-<script src="guard.js?v=24"></script>
+<script src="guard.js?v=26"></script>
 <style>
   :root { --bg:#ffffff; --text:#201f1d; --muted:#6c6b69; --accent:#1f4b8f; --accent-700:#14305c; --line:#dde3ec; --err:#a8321f; --ok:#2f6b3a; }
   * { box-sizing:border-box; margin:0; }
@@ -127,6 +127,9 @@
             show(p + " · " + pm[1] + (cb.checked ? " 허용했어요." : " 막았어요."), "ok");
           };
           td.appendChild(cb); tr.appendChild(td);
+          // 작은 네모만이 아니라 칸 전체를 눌러도 바뀌게 해요
+          td.style.cssText = 'cursor:pointer;height:44px';
+          (function (box) { td.onclick = function (ev) { if (ev.target !== box && !box.disabled) box.click(); }; })(cb);
         });
         tb.appendChild(tr);
       });
@@ -192,7 +195,7 @@
           tpos.appendChild(sel);
           if (row.shift_manager !== undefined && row.position !== "자원봉사") {
             var lab = document.createElement("label"), cb = document.createElement("input");
-            lab.style.cssText = "display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin-top:4px";
+            lab.style.cssText = "display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin-top:4px;min-height:44px;cursor:pointer";
             cb.type = "checkbox"; cb.checked = !!row.shift_manager;
             cb.onchange = function () { setField(row, { shift_manager: cb.checked }, (row.name || "위원") + " 님을 근무 담당자" + (cb.checked ? "로 지정했어요." : "에서 뺐어요.")); };
             lab.appendChild(cb); lab.appendChild(document.createTextNode("근무 담당(변경 승인)"));

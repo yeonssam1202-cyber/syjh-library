@@ -65,7 +65,7 @@
       last = Date.now();
       var q; try { q = await Auth.getProfile(); } catch (e) { return; }
       if (!q || q.status === "error") return;                       // 연결 문제는 무시
-      if (q.status !== "approved") { await Auth.client.auth.signOut(); location.replace(loginUrl); return; }
+      if (q.status !== "approved") { await Auth.client.auth.signOut(); clearDrafts(); location.replace(loginUrl); return; }
       if (q.role !== p.role || q.position !== p.position || q.shift_manager !== p.shift_manager) {
         if (document.getElementById("perm-changed")) return;
         var bn = document.createElement("div"); bn.id = "perm-changed";
@@ -110,7 +110,7 @@
     (ICONS[name] || []).forEach(function (d) { var p = document.createElementNS(NS, "path"); p.setAttribute("d", d); s.appendChild(p); });
     return s;
   }
-  // 컴퓨터: 왼쪽 메뉴(현재 대분류가 펼쳐져요) / 폰: 아래 탭 메뉴(누르면 세부 메뉴가 위로 펼쳐져요)
+  // 컴퓨터: 왼쪽 메뉴(현재 대분류가 펼쳐져요) / 폰: 아래 탭 5개(누르면 세부 메뉴가 위로) + 오른쪽 위 "내 정보"(아래로 펼쳐져요)
   function addLogoutBar(p) {
     var page = location.pathname.split("/").pop() || "home.html";
     var groups = menuGroups(p), cur = null;
@@ -147,36 +147,52 @@
     var lo = el("button", "ab-lo", "로그아웃"); lo.onclick = doLogout; user.appendChild(lo); side.appendChild(user);
     bar.appendChild(side);
 
-    // ---- 폰: 아래 탭 + 위로 펼쳐지는 세부 메뉴 ----
+    // ---- 폰: 위쪽 줄(로고 + 내 정보) · 아래 탭 5개 · 펼쳐지는 세부 메뉴 ----
+    var mineGroup = groups[groups.length - 1];                     // 내 정보·관리는 아래 탭 대신 오른쪽 위 버튼
     var tabs = el("nav", "ab-tabs"); tabs.setAttribute("aria-label", "대분류 메뉴");
     var sheet = el("div", "ab-sheet");
-    function closeSheet() { sheet.classList.remove("open"); sheet.removeAttribute("data-for"); }
+    var openers = {};                                              // 대분류 이름 → 펼치는 버튼
+    function mark(name) { Object.keys(openers).forEach(function (k) { openers[k].setAttribute("aria-expanded", k === name ? "true" : "false"); }); }
+    function closeSheet() { sheet.classList.remove("open"); sheet.removeAttribute("data-for"); mark(null); }
+    function toggleSheet(g) { if (sheet.getAttribute("data-for") === g.name) closeSheet(); else openSheet(g); }
     function openSheet(g) {
       sheet.textContent = "";
+      sheet.classList.toggle("ab-drop", g === mineGroup);
+      mark(g.name);
       g.items.forEach(function (i) {
         var a = el("a", "ab-si" + (i[1] === page ? " cur" : ""), i[0]); a.href = base + i[1];
         if (i[1] === page) a.setAttribute("aria-current", "page");
         sheet.appendChild(a);
       });
-      if (g.short === "내 정보") {
+      if (g === mineGroup) {
         var u = el("div", "ab-su", who); var b2 = el("button", "ab-lo2", "로그아웃"); b2.onclick = doLogout; u.appendChild(b2); sheet.appendChild(u);
       }
       sheet.classList.add("open"); sheet.setAttribute("data-for", g.name);
     }
-    groups.forEach(function (g) {
+    var top = el("div", "ab-top");
+    var home = el("a", "ab-toplogo"); home.href = base + "home.html"; home.setAttribute("aria-label", "홈");
+    var img2 = el("img"); img2.src = base + "logo.png"; img2.alt = "The Platinum"; img2.width = 64; img2.height = 30; home.appendChild(img2); top.appendChild(home);
+    var meBtn = el("button", "ab-me" + (mineGroup === cur ? " cur" : "")); meBtn.type = "button";
+    meBtn.appendChild(icon(GROUP_ICON[mineGroup.name])); meBtn.appendChild(el("span", "", mineGroup.short));
+    meBtn.setAttribute("aria-expanded", "false"); if (mineGroup === cur) meBtn.setAttribute("aria-current", "true");
+    meBtn.onclick = function () { toggleSheet(mineGroup); };
+    openers[mineGroup.name] = meBtn; top.appendChild(meBtn);
+    groups.filter(function (g) { return g !== mineGroup; }).forEach(function (g) {
       var a = el("a", "ab-t" + (g === cur ? " cur" : "")); a.href = base + g.items[0][1];
       a.appendChild(icon(GROUP_ICON[g.name])); a.appendChild(el("span", "", g.short));
       if (g === cur) a.setAttribute("aria-current", "true");
+      if (g.items.length > 1) { openers[g.name] = a; a.setAttribute("aria-expanded", "false"); }
       a.onclick = function (ev) {
         if (!isPhone()) return;
         if (g.items.length === 1) return;
         ev.preventDefault();
-        if (sheet.getAttribute("data-for") === g.name) closeSheet(); else openSheet(g);
+        toggleSheet(g);
       };
       tabs.appendChild(a);
     });
-    bar.appendChild(sheet); bar.appendChild(tabs);
+    bar.appendChild(top); bar.appendChild(sheet); bar.appendChild(tabs);
     document.addEventListener("click", function (ev) { if (!bar.contains(ev.target)) closeSheet(); });
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSheet(); });
 
     var st = el("style");
     st.textContent =
@@ -200,28 +216,40 @@
       "#app-bar .ab-user{margin-top:auto;padding:14px 6px 2px;border-top:1px solid rgba(255,255,255,.18)}" +
       "#app-bar .ab-who{font-size:13.5px;color:#cfdcf2;margin-bottom:8px;word-break:keep-all}" +
       "#app-bar .ab-lo{width:100%;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font:inherit;font-weight:700;border-radius:8px;padding:8px 10px;cursor:pointer}" +
-      "#app-bar .ab-tabs,#app-bar .ab-sheet{display:none}" +
+      "#app-bar .ab-top,#app-bar .ab-tabs,#app-bar .ab-sheet{display:none}" +
       "@media screen and (min-width:821px){body{padding:28px 30px 60px 250px!important}}" +
       /* 폰: 아래 탭 */
-      "@media (max-width:820px){" +
-        "body{padding-top:18px!important;padding-bottom:92px!important}" +
+      "@media screen and (max-width:820px){" +
+        "body{padding-top:calc(68px + env(safe-area-inset-top,0px))!important;padding-bottom:92px!important}" +
         "#app-bar .ab-side{display:none}" +
+        /* 위쪽 줄: 화면과 함께 위로 밀려 올라가요(본문을 가리지 않게) */
+        "#app-bar .ab-top{display:flex;align-items:center;justify-content:space-between;position:absolute;top:0;left:0;right:0;height:56px;z-index:100000;background:#fff;border-bottom:1px solid #c5d0e2;padding:env(safe-area-inset-top,0px) 12px 0 14px}" +
+        "#app-bar .ab-toplogo{display:flex;align-items:center;min-height:44px;padding-right:12px}" +
+        "#app-bar .ab-toplogo img{height:30px;width:auto}" +
+        "#app-bar .ab-me{display:flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:0 14px 0 12px;border:1px solid #c5d0e2;border-radius:999px;background:#fff;color:#14305c;font:inherit;font-size:14px;font-weight:700;cursor:pointer}" +
+        "#app-bar .ab-me.cur,#app-bar .ab-me[aria-expanded=true]{background:#e8edf5;border-color:#9fb0cc}" +
         "#app-bar .ab-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:100000;background:#fff;border-top:1px solid #c5d0e2;box-shadow:0 -2px 10px rgba(20,48,92,.12);padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px))}" +
         "#app-bar .ab-t{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:12px;color:#667085;text-decoration:none;font-size:12.5px;font-weight:700;line-height:1.2;word-break:keep-all;text-align:center}" +
         "#app-bar .ab-t .ab-i{width:24px;height:24px}" +
         "#app-bar .ab-t.cur{color:#14305c;background:#e8edf5}" +
         "#app-bar .ab-sheet.open{display:flex;flex-direction:column;gap:6px;position:fixed;left:0;right:0;bottom:66px;z-index:100001;background:#fff;border-top:1px solid #c5d0e2;box-shadow:0 -4px 12px rgba(20,48,92,.14);padding:10px 12px;overscroll-behavior:contain;opacity:1;transform:none;transition:transform 200ms cubic-bezier(.32,.72,0,1),opacity 200ms ease}" +
-        "@starting-style{#app-bar .ab-sheet.open{opacity:0;transform:translateY(16px)}}" +
+        "#app-bar .ab-sheet.open.ab-drop{top:calc(57px + env(safe-area-inset-top,0px));bottom:auto;position:absolute;border-top:0;border-bottom:1px solid #c5d0e2;border-radius:0 0 14px 14px;box-shadow:0 8px 16px rgba(20,48,92,.16)}" +
+        "@starting-style{#app-bar .ab-sheet.open{opacity:0;transform:translateY(16px)}#app-bar .ab-sheet.open.ab-drop{transform:translateY(-12px)}}" +
         "#app-bar .ab-si{display:block;padding:14px 16px;border-radius:10px;background:#f3f6fb;color:#14305c;text-decoration:none;font-weight:700;font-size:17px}" +
         "#app-bar .ab-si.cur{background:#14305c;color:#fff}" +
         "#app-bar .ab-su{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px 0;color:#555;font-size:15px}" +
-        "#app-bar .ab-lo2{border:1px solid #9fb0cc;background:#fff;color:#14305c;font:inherit;font-weight:700;border-radius:8px;padding:7px 12px;cursor:pointer}" +
+        "#app-bar .ab-lo2{border:1px solid #9fb0cc;background:#fff;color:#14305c;font:inherit;font-weight:700;border-radius:8px;min-height:44px;padding:7px 14px;cursor:pointer}" +
       "}" +
       "@media print{#app-bar{display:none!important}}";
     bar.appendChild(st);
     document.body.appendChild(bar);
   }
-  async function doLogout() { await Auth.client.auth.signOut(); location.replace(loginUrl); }
+  async function doLogout() { await Auth.client.auth.signOut(); clearDrafts(); location.replace(loginUrl); }
+  // 로그아웃하면 이 기기에 임시 저장해 둔 작성 내용도 지워요(여럿이 쓰는 기기 대비)
+  function clearDrafts() {
+    window.draftsOff = true;
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("draft:") === 0) localStorage.removeItem(k); }); } catch (e) {}
+  }
 
   (async function () {
     try {
@@ -236,14 +264,14 @@
       if (p && p.status === "error") { connProblem(); return; }          // 연결 문제: 로그인 화면으로 보내지 않고 다시 시도하게 해요
       if (!p || p.status !== "approved") { location.replace(loginUrl); return; }
       // 공통 가독성 스타일(화면별 스타일 위에 덮어씀)을 먼저 붙인 뒤 화면을 보여 줘요
-      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=7"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+      await new Promise(function (ok) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = base + "refine.css?v=8"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
       hide.remove();
       resolveAuthed(p);
       watchSession(p);
       // 화면이 준비되면 메뉴를 붙여요(혹시 사라지면 다시 붙여요).
-      setInterval(function () {
-        if (document.body && !document.getElementById("app-bar")) addLogoutBar(p);
-      }, 500);
+      var mount = function () { if (document.body && !document.getElementById("app-bar")) addLogoutBar(p); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+      setInterval(mount, 500);
     } catch (e) {
       connProblem();
     }

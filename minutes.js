@@ -15,6 +15,7 @@ window.whenAuthed.then(function (me) {
   var app = $('app');
   Unsaved.watch(app);
   var members = [];
+  var draft = null, routeNo = 0;   // 작성 화면의 임시 저장 도우미, 화면을 새로 그린 횟수
 
   // ---------- 작은 도우미 ----------
   function add(e, c) {
@@ -87,6 +88,7 @@ window.whenAuthed.then(function (me) {
   // ---------- 이동 ----------
   async function nav(search) {
     if (!(await Unsaved.confirmLeave())) return;      // 저장 안 한 내용이 있으면 한 번 물어봐요
+    if (draft) draft.drop();                           // "나가기"를 고른 것이라 임시 저장도 지워요
     history.pushState(null, '', 'minutes.html' + (search || '')); route(); window.scrollTo(0, 0);
   }
   function link(search, props) {
@@ -99,6 +101,9 @@ window.whenAuthed.then(function (me) {
 
   async function route() {
     notice();
+    routeNo++;
+    if (draft) { draft.flush(); draft = null; }       // 뒤로 가기로 벗어난 경우에는 임시 저장이 남아요
+    var old = $('draft-ask'); if (old) old.remove();
     Unsaved.clear();
     app.textContent = ''; app.appendChild(loadingBox());      // 불러오는 동안 '불러오는 중…' 표시
     var p = new URLSearchParams(location.search);
@@ -108,6 +113,86 @@ window.whenAuthed.then(function (me) {
       if (id) return await showMeeting(id, p.has('edit'));
       return await showList();
     } catch (e) { fail(e); }
+  }
+
+  // ---------- 임시 저장 (이 기기에만) ----------
+  // 저장을 누르기 전에 화면이 닫혀도 다시 이어서 쓸 수 있게 해요. 사진은 올릴 때 바로 저장되므로 빠져요.
+  var DRAFT_KEEP = 14 * 86400000;
+  var TEXTS = ['seq', 'kind', 'meeting_date', 'start_time', 'end_time', 'place', 'author_name', 'observers', 'agenda', 'summary', 'result'];
+  function draftKey(d) { return 'draft:minutes:' + me.id + ':' + (d.id || 'new' + (d.event_id ? '-' + d.event_id : '')); }
+  function snapshot(d) {
+    var f = {};
+    TEXTS.forEach(function (k) { f[k] = d[k] == null ? '' : String(d[k]); });
+    f.attendees = d.attendees.map(function (a) { return { id: a.id || null, user_id: a.user_id || null, name: a.name, position: a.position, attended: !!a.attended }; });
+    return f;
+  }
+  function savedPart(f) {   // 서버에 저장돼 있는 부분만 비교(새로 가입한 위원 때문에 달라 보이지 않게)
+    return JSON.stringify([TEXTS.map(function (k) { return f[k]; }), f.attendees.filter(function (a) { return a.id; })]);
+  }
+  function readDraft(key) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      if (v && v.fields && Array.isArray(v.fields.attendees) && Date.now() - v.at < DRAFT_KEEP) return v;
+      localStorage.removeItem(key);
+    } catch (e) {}
+    return null;
+  }
+  function forgetDraft(key) { try { localStorage.removeItem(key); } catch (e) {} }
+  function draftWriter(d, base, shown) {
+    var key = draftKey(d), timer = null, dead = false;
+    function write() {
+      clearTimeout(timer); timer = null;
+      if (dead || window.draftsOff) return;
+      var now = snapshot(d);
+      if (JSON.stringify(now) === JSON.stringify(base)) { forgetDraft(key); shown(''); return; }
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), base: savedPart(base), fields: now }));
+        var t = new Date();
+        shown('이 기기에 임시 저장됨 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' · 위원들에게 보이려면 "저장"을 눌러 주세요.');
+      } catch (e) { shown('임시 저장을 할 수 없는 기기예요. 중간중간 "저장"을 눌러 주세요.'); }
+    }
+    return {
+      later: function () { clearTimeout(timer); timer = setTimeout(write, 600); },
+      flush: function () { if (timer) write(); },
+      drop: function () { dead = true; clearTimeout(timer); timer = null; forgetDraft(key); },
+      rekey: function () { var k = draftKey(d); if (k !== key) { forgetDraft(key); key = k; write(); } }   // 새 회의록이 일부만 저장된 경우
+    };
+  }
+  app.addEventListener('input', function () { if (draft) draft.later(); });
+  app.addEventListener('change', function () { if (draft) draft.later(); });
+  window.addEventListener('pagehide', function () { if (draft) draft.flush(); });
+  document.addEventListener('visibilitychange', function () { if (draft && document.visibilityState === 'hidden') draft.flush(); });
+
+  // 임시 저장해 둔 내용이 있으면 이어서 쓸지 물어봐요. Esc 로 닫아도 지우지 않아요.
+  function askDraft(at, changed) {
+    return new Promise(function (done) {
+      var t = new Date(at), dlg = h('dialog', { id: 'draft-ask' }), answered = false;
+      var finish = function (v) { if (answered) return; answered = true; dlg.close(); dlg.remove(); done(v); };
+      var msg = '저장하지 않고 남은 내용이 있어요.\n(' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + '에 이 기기에서 작성)' +
+        (changed ? '\n\n주의: 그 뒤에 저장된 내용이 바뀌었어요. 이어서 쓰고 저장하면 지금 저장된 내용을 덮어써요.' : '');
+      dlg.appendChild(h('div', { class: 'dlg' },
+        h('div', { text: msg, style: 'white-space:pre-wrap;font-size:16px;line-height:1.6;margin-bottom:14px' }),
+        h('div', { class: 'bar', style: 'margin:0' }, h('span', { class: 'sp' }),
+          h('button', { class: 'ghost danger', type: 'button', text: '버리기', onclick: function () { finish(false); } }),
+          h('button', { class: 'primary', type: 'button', text: '이어서 쓰기', onclick: function () { finish(true); } }))));
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); finish(true); });
+      dlg.addEventListener('close', function () { finish(true); });
+      document.body.appendChild(dlg); dlg.showModal();
+    });
+  }
+  function applyDraft(d, f) {
+    TEXTS.forEach(function (k) { d[k] = f[k]; });
+    d.observers = parseInt(f.observers, 10) || 0;
+    d.seqTouched = true;                       // 회의 구분을 바꿔도 적어 둔 차수를 유지
+    var used = [];
+    var list = f.attendees.map(function (a) {
+      var cur = d.attendees.filter(function (c) { return used.indexOf(c) < 0 && (a.user_id ? c.user_id === a.user_id : !c.user_id && c.name === a.name); })[0];
+      if (cur) used.push(cur);
+      return { id: cur ? cur.id : undefined, user_id: a.user_id, name: a.name, position: a.position, attended: a.attended };
+    });
+    d.attendees.forEach(function (c) { if (c.user_id && used.indexOf(c) < 0) list.push(c); });   // 그 사이 생긴 위원
+    d.attendees = list;
+    sortAtt(d.attendees);
   }
 
   // ---------- 데이터 ----------
@@ -203,6 +288,7 @@ window.whenAuthed.then(function (me) {
     };
   }
   async function showEditor(d) {
+    var myRoute = routeNo;
     if (!d) d = await newDraft();
     if (d.id) {
       await loadMembers();
@@ -210,12 +296,26 @@ window.whenAuthed.then(function (me) {
       members.filter(function (m) { return m.position !== '자원봉사' && !have[m.id]; }).forEach(function (m) { d.attendees.push({ user_id: m.id, name: m.name, position: m.position || '운영위원', attended: false }); });
       sortAtt(d.attendees);
     }
+    sortAtt(d.attendees);
+    if (myRoute !== routeNo) return;
+    var base = snapshot(d), saved = readDraft(draftKey(d)), restored = false;
+    if (saved && JSON.stringify(saved.fields) !== JSON.stringify(base)) {
+      var use = await askDraft(saved.at, !!d.id && saved.base !== savedPart(base));
+      if (myRoute !== routeNo) return;
+      if (use) { applyDraft(d, saved.fields); restored = true; } else forgetDraft(draftKey(d));
+    }
     document.title = (d.id ? '회의록 수정' : '새 회의록') + ' · 작은도서관 운영위원회';
     app.textContent = '';
     if (d.fromEvent) notice('ok', d.fromEvent);
     if (d.reviewCount) app.appendChild(h('div', { class: 'panel', style: 'background:#fff8ec;border-color:#e8c98a' }, h('div', { text: '이미 검토를 마친 위원이 ' + d.reviewCount + '명 있어요. 내용을 고치면 그분들은 "수정됨"으로 표시돼서 다시 검토해야 해요.' })));
 
-    function field(label, input, hint) { return h('div', null, h('label', { class: 'l', text: label }), input, hint ? h('div', { class: 'hint', text: hint }) : null); }
+    var fieldNo = 0;
+    function field(label, input, hint) {       // 이름표를 누르면 해당 칸이 선택되고, 화면 읽기 프로그램도 이름을 읽어요
+      var l = h('label', { class: 'l', text: label });
+      if (!input.id) input.id = 'mf-' + (++fieldNo);
+      l.htmlFor = input.id;
+      return h('div', null, l, input, hint ? h('div', { class: 'hint', text: hint }) : null);
+    }
     function text(key, type, extra) {
       var i = h('input', Object.assign({ type: type || 'text' }, extra || {}));
       i.value = d[key] == null ? '' : d[key];
@@ -236,6 +336,8 @@ window.whenAuthed.then(function (me) {
       if (!d.id && d.seqBy && !d.seqTouched) { d.seq = (d.seqBy[d.kind] || 0) + 1; if (seqIn) seqIn.value = d.seq; }
     };
 
+    function touched() { attBox.dispatchEvent(new Event('change', { bubbles: true })); }   // 버튼으로 바꾼 것도 "고침"으로 알려요
+
     // 참석자
     var attBox = h('div'), sumBox = h('div', { class: 'sum' });
     function renderSum() {
@@ -251,18 +353,20 @@ window.whenAuthed.then(function (me) {
         cb.onchange = function () { a.attended = cb.checked; renderSum(); };
         var sel = h('select', { 'aria-label': a.name + ' 직급' }, POS.map(function (p) { return h('option', { value: p, text: p }); }));
         sel.value = a.position; sel.onchange = function () { a.position = sel.value; };
-        var nm = h('div', { class: 'nm' }, a.name, a.user_id ? null : h('small', { text: ' (계정 없음 · 종이 서명)' }));
+        cb.id = 'att-' + i;
+        var nm = h('label', { class: 'nm' }, a.name, a.user_id ? null : h('small', { text: ' (계정 없음 · 종이 서명)' }));   // 이름을 눌러도 참석 체크가 바뀌어요
+        nm.htmlFor = cb.id; nm.style.cssText = 'display:flex;align-items:center;min-height:44px;cursor:pointer';
         var row = h('div', { class: 'att' }, cb, nm, sel);
-        row.appendChild(a.user_id ? h('span') : h('button', { class: 'ghost danger', type: 'button', text: '빼기', onclick: function () { d.attendees.splice(i, 1); renderAtt(); } }));
+        row.appendChild(a.user_id ? h('span') : h('button', { class: 'ghost danger', type: 'button', text: '빼기', onclick: function () { d.attendees.splice(i, 1); renderAtt(); touched(); } }));
         attBox.appendChild(row);
       });
       renderSum();
     }
-    var newName = h('input', { type: 'text', placeholder: '계정이 없는 위원 이름', maxlength: '50' });
+    var newName = h('input', { type: 'text', placeholder: '계정이 없는 위원 이름', maxlength: '50', 'aria-label': '계정이 없는 위원 이름' });
     var addRow = h('div', { class: 'addrow' }, newName,
       h('button', { class: 'ghost', type: 'button', text: '위원 직접 추가', onclick: function () {
         var n = newName.value.trim(); if (!n) return;
-        d.attendees.push({ user_id: null, name: n, position: '운영위원', attended: true }); newName.value = ''; renderAtt();
+        d.attendees.push({ user_id: null, name: n, position: '운영위원', attended: true }); newName.value = ''; renderAtt(); touched();
       } }));
 
     var obs = text('observers', 'number', { min: '0', max: '99' });
@@ -284,6 +388,7 @@ window.whenAuthed.then(function (me) {
       try {
         sortAtt(d.attendees);
         var id = await persist(d);
+        if (draft) { draft.drop(); draft = null; }
         if (toReview) {
           history.replaceState(null, '', 'minutes.html?id=' + id);
           await route();
@@ -293,7 +398,7 @@ window.whenAuthed.then(function (me) {
           await route();
           notice('ok', '저장했어요.');
         }
-      } catch (e) { fail(e); busy(false); }
+      } catch (e) { if (draft) draft.rekey(); fail(e); busy(false); }
     }
 
     app.appendChild(h('div', { class: 'top' },
@@ -325,10 +430,14 @@ window.whenAuthed.then(function (me) {
     app.appendChild(h('div', { class: 'panel' }, h('h2', { text: '4. 회의 사진' }), photoBox));
     renderPhotoEditor(photoBox, d);
 
+    var autoMsg = h('div', { class: 'hint autosave', role: 'status', text: '고친 내용은 이 기기에 자동으로 임시 저장돼요.' });
+    app.appendChild(autoMsg);
     app.appendChild(h('div', { class: 'bar savebar' },
       d.id ? h('button', { class: 'ghost danger', text: '삭제', onclick: function () { removeMeeting(d.id, d.photos); } }) : null,
       h('span', { class: 'sp' }), saveBtn, signBtn));
     Unsaved.start();      // 여기서부터 고친 내용이 있으면 나갈 때 물어봐요
+    draft = draftWriter(d, base, function (t) { autoMsg.textContent = t || '고친 내용은 이 기기에 자동으로 임시 저장돼요.'; });
+    if (restored) { touched(); notice('ok', '임시 저장한 내용을 불러왔어요. 확인한 뒤 "저장"을 눌러 주세요.'); }
   }
 
   async function persist(d) {
@@ -379,6 +488,8 @@ window.whenAuthed.then(function (me) {
       var r = await db.from('meetings').delete().eq('id', id);
       if (r.error) throw r.error;
       Unsaved.clear();
+      forgetDraft(draftKey({ id: id }));
+      if (draft) { draft.drop(); draft = null; }
       nav('');
       notice('ok', '삭제했어요.');
     } catch (e) { fail(e); }
@@ -658,7 +769,7 @@ window.whenAuthed.then(function (me) {
                        isStale(a) ? h('span', { class: 'badge signing', text: '수정됨' }) : null)
                      : h('span', { class: 'wait', text: isDraft ? '검토 전' : '검토 기록 없음' });
         var row = h('div', { class: 'rv' }, h('div', { class: 'nm', text: a.position + ' ' + a.name + (a.user_id ? '' : ' (계정 없음)') }), st);
-        if (canDo && (!r || isStale(a))) row.appendChild(h('button', { class: 'primary', type: 'button', text: r ? '다시 검토 완료' : (a.user_id ? '검토 완료' : '대신 확인'), onclick: actOnce(function () { return doReview(a); }) }));
+        if (canDo && (!r || isStale(a))) row.appendChild(h('button', { class: 'ghost', type: 'button', text: r ? '다시 검토 완료' : (a.user_id ? '검토 완료' : '대신 확인'), onclick: actOnce(function () { return doReview(a); }) }));
         if (canDo && r && !isStale(a)) row.appendChild(h('button', { class: 'linkbtn', type: 'button', text: '취소', onclick: actOnce(function () { return undoReview(a); }) }));
         reviewPanel.appendChild(row);
       });

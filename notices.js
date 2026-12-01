@@ -72,7 +72,7 @@ window.whenAuthed.then(function (me) {
       var edited = n.updated_at && new Date(n.updated_at) - new Date(n.created_at) > 60000;
       var d = h('details', { class: 'ncard' + (n.pinned ? ' pinned' : ''), open: openId === n.id ? true : null },
         h('summary', null,
-          h('div', { class: 't' }, (n.pinned ? '📌 ' : '') + n.title, isRead(n) ? null : h('span', { class: 'badge', 'data-new': n.id, style: 'margin-left:8px;background:#fde8e4;color:var(--err);font-weight:700', text: '새 글' })),
+          h('div', { class: 't' }, n.pinned ? h('span', { class: 'badge gold', style: 'margin-right:6px', text: '고정' }) : null, n.title, isRead(n) ? null : h('span', { class: 'badge', 'data-new': n.id, style: 'margin-left:8px;background:#fde8e4;color:var(--err);font-weight:700', text: '새 글' })),
           h('div', { class: 'm' }, h('span', { text: n.created_by_name || '작성자 미상' }), h('span', { text: fmt(n.created_at) }),
             edited ? h('span', { class: 'badge gold', text: '수정됨 ' + fmt(n.updated_at) + (n.updated_by_name ? ' · ' + n.updated_by_name : '') }) : null,
             canSeeReaders(n) && members.length ? h('span', { class: 'badge', text: '읽음 ' + readersOf(n).length + '/' + members.length + '명' }) : null)),

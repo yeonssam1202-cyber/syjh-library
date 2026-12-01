@@ -105,7 +105,7 @@ window.whenAuthed.then(async function (me) {
 
   app.appendChild(h('h2', { class: 'sec', text: '지금 확인할 일' }));
   if (todo.length) app.appendChild(h('div', { class: 'todo' }, todo.map(function (t) {
-    return h('a', { href: t.href, class: t.warn ? 'warn' : '' }, h('span', { text: t.text }), h('span', { class: 'go', text: '보기 ›' }));
+    return h('a', { href: t.href, class: t.warn ? 'warn' : '' }, h('span', { text: t.text }), h('span', { class: 'go', text: '보기' }));
   })));
   else app.appendChild(h('div', { class: 'allclear', text: '✓ 지금 확인할 일이 없어요.' }));
 
@@ -263,7 +263,7 @@ window.whenAuthed.then(async function (me) {
   }
 
   // 다음 회의
-  var next = h('div', { class: 'card2', id: 'next' }, h('h2', null, '다음 회의', h('a', { href: 'schedule.html', text: '일정 전체 ›' })));
+  var next = h('div', { class: 'card2', id: 'next' }, h('h2', null, '다음 회의', h('a', { href: 'schedule.html', text: '일정 전체' })));
   if (!ev) next.appendChild(h('div', { class: 'hint', text: '등록된 다음 회의 일정이 없어요.' }));
   else {
     var cnt = { '참석': 0, '불참': 0, '미정': 0 }; rsvps.forEach(function (r) { cnt[r.response]++; });
@@ -286,7 +286,7 @@ window.whenAuthed.then(async function (me) {
   }
 
   // 최근 공지
-  var nb = h('div', { class: 'card2' }, h('h2', null, '최근 공지', h('a', { href: 'notices.html', text: '전체 ›' })));
+  var nb = h('div', { class: 'card2' }, h('h2', null, '최근 공지', h('a', { href: 'notices.html', text: '전체' })));
   if (!notices.length) nb.appendChild(h('div', { class: 'hint', text: '아직 공지가 없어요.' }));
   notices.slice(0, 4).forEach(function (n) {
     var unread = n.created_by !== me.id && !myReads[n.id];
@@ -296,12 +296,12 @@ window.whenAuthed.then(async function (me) {
   });
 
   // 내 근무
-  var sb = h('div', { class: 'card2' }, h('h2', null, '내 근무 (앞으로 2주)', h('a', { href: 'shifts.html', text: '근무표 ›' })));
+  var sb = h('div', { class: 'card2' }, h('h2', null, '내 근무 (앞으로 2주)', h('a', { href: 'shifts.html', text: '근무표 보기' })));
   if (!myShifts.length) sb.appendChild(h('div', { class: 'hint', text: '예정된 내 근무가 없어요.' }));
   myShifts.forEach(function (s) { sb.appendChild(h('div', { class: 'row' }, h('div', { class: 't', text: md(s.shift_date) + ' ' + s.slot }), h('div', { class: 's', text: dday(s.shift_date) }))); });
 
   // 내 업무
-  var tb = h('div', { class: 'card2' }, h('h2', null, '내 업무', h('a', { href: 'tasks.html', text: '업무 목록 ›' })));
+  var tb = h('div', { class: 'card2' }, h('h2', null, '내 업무', h('a', { href: 'tasks.html', text: '업무 목록' })));
   if (!myTasks.length) tb.appendChild(h('div', { class: 'hint', text: '내가 맡은 진행 중인 업무가 없어요.' }));
   myTasks.slice(0, 5).forEach(function (t) {
     var role = t.task_assignees.filter(function (a) { return a.user_id === me.id; })[0];

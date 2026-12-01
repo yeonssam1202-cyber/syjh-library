@@ -37,6 +37,12 @@
   .hide { display:none; }
   .logo { display:block; width:min(220px,62%); height:auto; margin:2px auto 18px; }
   main.card > .mark, main.card > h1, main.card > .sub { text-align:center; }
+  /* 글자·누르는 느낌·키보드 위치 표시 */
+  body { font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif; word-break:keep-all; overflow-wrap:break-word; }
+  button { touch-action:manipulation; transition:transform 160ms cubic-bezier(.23,1,.32,1), background-color 150ms ease; }
+  button:active:not(:disabled) { transform:scale(.97); }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid #1f4b8f; outline-offset:2px; }
+  @media (prefers-reduced-motion:reduce) { button { transition:none; } button:active:not(:disabled) { transform:none; } }
 </style>
 </head>
 <body>

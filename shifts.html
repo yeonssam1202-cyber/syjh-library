@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>근무표 · 작은도서관 운영위원회</title>
-<script src="guard.js?v=20"></script>
+<script src="guard.js?v=21"></script>
 <link rel="stylesheet" href="common.css?v=5">
 <style>
   .weekbar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
@@ -14,10 +14,10 @@
   table.grid th.today { background:#e8edf5; color:var(--accent-700); }
   table.grid th.slot { width:92px; font-weight:600; white-space:nowrap; }
   table.grid td { border:1px solid var(--line); vertical-align:top; padding:0; height:84px; }
-  .cell { display:block; width:100%; height:100%; min-height:84px; text-align:left; background:#fff; border:0; border-left:4px solid transparent; padding:6px 8px; font-size:14px; line-height:1.45; }
+  .cell { display:block; width:100%; height:100%; min-height:84px; text-align:left; background:#fff; border:0; padding:6px 8px; font-size:14px; line-height:1.45; }
   .cell:hover { background:#f5f7fb; }
-  .cell.short { border-left-color:var(--err); }
-  .cell.ok { border-left-color:var(--ok); }
+  .cell.short { background:#fdf4f2; }
+  .cell.ok { background:#f2f8f4; }
   .cell.closed { background:repeating-linear-gradient(135deg,#f3f5f8,#f3f5f8 6px,#e6eaf0 6px,#e6eaf0 12px); color:var(--muted); cursor:default; text-align:center; padding-top:28px; }
   .cell .cnt { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
   .cell .me { font-weight:700; color:var(--accent-700); }
@@ -26,15 +26,13 @@
   .dcard { background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; overflow:hidden; }
   .dcard.today { border-color:var(--accent); }
   .dcard .dh { padding:8px 14px; background:#f7f9fc; font-weight:600; display:flex; justify-content:space-between; }
-  .dcard .srow { display:grid; grid-template-columns:70px 52px 1fr; gap:8px; align-items:center; width:100%; text-align:left; background:#fff; border:0; border-top:1px solid var(--line); border-left:4px solid transparent; padding:10px 12px; font-size:15px; }
-  .dcard .srow.short { border-left-color:var(--err); }
-  .dcard .srow.ok { border-left-color:var(--ok); }
+  .dcard .srow { display:grid; grid-template-columns:70px 52px 1fr; gap:8px; align-items:center; width:100%; text-align:left; background:#fff; border:0; border-top:1px solid var(--line); padding:10px 12px; font-size:15px; }
   .dcard .srow .sl { color:#475467; font-size:14px; font-weight:700; }
   .dcard .srow .cn { justify-self:start; font-size:12.5px; font-weight:800; padding:2px 9px; border-radius:999px; background:#eef0f4; color:#475467; }
   .dcard .srow .cn.short { background:#fbeae6; color:var(--err); } .dcard .srow .cn.ok { background:#e8f3ea; color:var(--ok); }
   .dcard .srow .nm { display:flex; flex-wrap:wrap; gap:4px 10px; }
   .dcard .srow .nm .me { font-weight:800; color:var(--accent-700); }
-  .dcard .srow .none { color:#98a2b3; font-size:14px; }
+  .dcard .srow .none { color:#5b6476; font-size:14px; }
   .dcard .closedrow { padding:10px 14px; color:var(--muted); background:repeating-linear-gradient(135deg,#f3f5f8,#f3f5f8 6px,#e6eaf0 6px,#e6eaf0 12px); }
   .counts { display:flex; flex-wrap:wrap; gap:6px; }
   .legend { color:var(--muted); font-size:14px; margin:8px 0 14px; }
@@ -89,6 +87,6 @@
 </dialog>
 
 <script src="ui.js?v=1"></script>
-<script src="shifts.js?v=9"></script>
+<script src="shifts.js?v=10"></script>
 </body>
 </html>

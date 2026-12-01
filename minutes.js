@@ -210,7 +210,7 @@ window.whenAuthed.then(function (me) {
     document.title = (d.id ? '회의록 수정' : '새 회의록') + ' · 작은도서관 운영위원회';
     app.textContent = '';
     if (d.fromEvent) notice('ok', d.fromEvent);
-    if (d.reviewCount) app.appendChild(h('div', { class: 'panel', style: 'border-left:6px solid #c27a1a' }, h('div', { text: '이미 검토를 마친 위원이 ' + d.reviewCount + '명 있어요. 내용을 고치면 그분들은 "수정됨"으로 표시돼서 다시 검토해야 해요.' })));
+    if (d.reviewCount) app.appendChild(h('div', { class: 'panel', style: 'background:#fff8ec;border-color:#e8c98a' }, h('div', { text: '이미 검토를 마친 위원이 ' + d.reviewCount + '명 있어요. 내용을 고치면 그분들은 "수정됨"으로 표시돼서 다시 검토해야 해요.' })));
 
     function field(label, input, hint) { return h('div', null, h('label', { class: 'l', text: label }), input, hint ? h('div', { class: 'hint', text: hint }) : null); }
     function text(key, type, extra) {
@@ -634,7 +634,7 @@ window.whenAuthed.then(function (me) {
     var myBox = null, myAtt = isDraft ? attending.filter(function (a) { return a.user_id === me.id; })[0] : null;
     if (myAtt) {
       var r0 = rvByAtt[myAtt.id], stale0 = isStale(myAtt), needs = !r0 || stale0;
-      myBox = h('div', { class: 'panel noprint', style: 'border-left:6px solid ' + (needs ? '#1f4b8f' : '#2f6b3a'), 'data-state': needs ? 'review-needed' : 'reviewed' },
+      myBox = h('div', { class: 'panel noprint', style: needs ? 'background:#eef3fb;border-color:#8fa8d3' : 'background:#f2f8f4;border-color:#b9dcc4', 'data-state': needs ? 'review-needed' : 'reviewed' },
         h('h2', { text: '내 검토' }),
         h('div', { style: 'font-size:16px;margin-bottom:10px', text: !r0 ? '회의록을 읽고 확인해 주세요. 고칠 곳이 있으면 먼저 "고칠 곳 제안하기"를 눌러 주세요.'
           : stale0 ? '⚠ 검토한 뒤에 내용이 바뀌었어요. 아래 "수정 이력"을 확인하고 다시 검토 완료를 눌러 주세요.' : '✓ 검토를 완료했어요 (' + fmtDT(r0.reviewed_at) + ').' }),

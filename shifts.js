@@ -74,7 +74,7 @@ window.whenAuthed.then(function (me) {
     renderRequests();   // 변경 요청·승인 현황은 맨 위에 둬서 바로 보이게
     app.appendChild(h('div', { class: 'legend noprint', text: (isVol
       ? '칸을 눌러 근무를 신청하세요. 신청한 근무를 바꾸거나 취소하려면 "변경 요청"을 올리고, 임원·담당자·관리자의 승인을 기다려 주세요. '
-      : (canApprove ? '칸을 누르면 근무자를 보고 넣고 뺄 수 있어요. ' : '칸을 누르면 근무를 신청하거나 내 근무를 뺄 수 있어요. 다른 위원이 이미 들어간 근무를 바꾸는 건 임원·관리자가 해요. ')) + '빨간 줄은 필요 인원(' + settings.required + '명)보다 적은 시간이에요. 진한 갈색 이름이 나예요.' }));
+      : (canApprove ? '칸을 누르면 근무자를 보고 넣고 뺄 수 있어요. ' : '칸을 누르면 근무를 신청하거나 내 근무를 뺄 수 있어요. 다른 위원이 이미 들어간 근무를 바꾸는 건 임원·관리자가 해요. ')) + '빨간 표시는 필요 인원(' + settings.required + '명)보다 적은 시간이에요. 굵은 이름이 나예요.' }));
 
     // 데스크톱 표
     var head = h('tr', null, h('th', { class: 'slot', text: '' }), dates.map(function (d, i) {
@@ -145,7 +145,7 @@ window.whenAuthed.then(function (me) {
 
     if (canApprove) {
       // 승인권자(관리자·임원·근무 담당자): 대기 중인 요청을 맨 위에 크게 보여 줘요.
-      var p = h('div', { class: 'panel noprint', style: pend.length ? 'border-left:4px solid var(--accent)' : '' },
+      var p = h('div', { class: 'panel noprint', style: pend.length ? 'background:#fff8ec;border-color:#e8c98a' : '' },
         h('h2', { text: '근무 변경 요청 ' + (pend.length ? pend.length + '건 · 승인 대기' : '· 대기 중인 요청이 없어요') }));
       if (pend.length) p.appendChild(h('div', { class: 'hint', text: '승인하면 바로 근무표가 바뀌고, 누가 승인했는지 이력에 남아요.' }));
       pend.forEach(function (r) {
@@ -170,7 +170,7 @@ window.whenAuthed.then(function (me) {
 
     // 내가 올린 요청(자원봉사·일반 위원): 처리 상태를 바로 확인
     if (mine.length) {
-      var q = h('div', { class: 'panel noprint', style: mine.some(function (r) { return r.status === 'pending'; }) ? 'border-left:4px solid var(--accent)' : '' },
+      var q = h('div', { class: 'panel noprint', style: mine.some(function (r) { return r.status === 'pending'; }) ? 'background:#fff8ec;border-color:#e8c98a' : '' },
         h('h2', { text: '내 변경 요청' }));
       mine.forEach(function (r) {
         q.appendChild(h('div', { class: 'shiftrow', style: 'flex-wrap:wrap' },

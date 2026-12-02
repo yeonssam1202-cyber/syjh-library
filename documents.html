@@ -19,7 +19,30 @@
   th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); font-size:15px; vertical-align:middle; }
   th { font-size:13px; color:var(--muted); font-weight:500; }
   td.num, th.num { text-align:right; white-space:nowrap; }
-  td:first-child { overflow-wrap:anywhere; }   /* 띄어쓰기 없는 긴 파일 이름이 화면을 넓히지 않게 */
+  td.name { overflow-wrap:anywhere; }   /* 띄어쓰기 없는 긴 파일 이름이 화면을 넓히지 않게 */
+  td.pick { width:44px; padding-left:0; }
+  td.pick label { display:flex; align-items:center; justify-content:center; width:44px; min-height:44px; margin:0; cursor:pointer; }
+  td.pick input, .all input { width:24px; height:24px; accent-color:var(--accent-700); }
+  .all { display:inline-flex; align-items:center; gap:10px; min-height:44px; padding-left:10px; cursor:pointer; font-size:15px; }
+  .small, .rowmeta { font-size:13px; color:var(--muted); }
+  .rowmeta { display:none; }
+  button.plain { background:#fff; color:var(--accent-700); border:1px solid #8494b3; font-weight:600; }
+  /* 선택한 자료가 있을 때 아래에 붙어 있는 막대 */
+  .pickbar { position:sticky; bottom:8px; z-index:20; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; background:#fff; border:1px solid #8494b3; border-radius:12px; padding:10px 12px; box-shadow:0 -2px 14px rgba(20,48,92,.16); }
+  .pickbar b { margin-right:auto; color:var(--accent-700); }
+  html:has(.pickbar:not(.hide)) { scroll-padding-bottom:180px; }
+  dialog#send { width:min(480px, calc(100vw - 24px)); max-height:calc(100vh - 24px); margin:auto; border:1px solid var(--line); border-radius:12px; padding:0; color:var(--text); }
+  .dlg { padding:20px; }
+  .dlg h3 { font-size:19px; color:var(--accent-700); margin-bottom:8px; }
+  #s-list { margin:0 0 4px 20px; max-height:30vh; overflow:auto; overflow-wrap:anywhere; font-size:15px; }
+  #s-status { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .sbtns { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+  .sbtns button { min-height:48px; }
+  #f-list { list-style:none; padding:0; margin:0 0 10px; }
+  #f-list li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--line); font-size:15px; }
+  #f-list li span { overflow-wrap:anywhere; }
+  #f-list li button { flex:none; }
+  #up-status { overflow-wrap:anywhere; }
   button { font:inherit; border:0; border-radius:4px; padding:8px 14px; cursor:pointer; background:var(--accent); color:#fff; font-weight:700; }
   button.ghost { background:#fff; color:var(--err); border:1px solid var(--line); font-weight:500; }
   button:disabled { opacity:.6; cursor:default; }
@@ -29,25 +52,46 @@
   .empty { color:var(--muted); padding:18px 0; }
   .upload label { display:block; font-size:14px; margin:0 0 6px; }
   .upload input[type=text] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:4px; font:inherit; margin-bottom:10px; }
-  .upload input[type=file] { margin-bottom:12px; max-width:100%; }
+  /* 파일 고르기 버튼: 고른 파일은 아래 목록에 보여요 */
+  .upload label.filepick { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 20px; margin:0 0 6px; border:1px dashed #6f82a8; border-radius:10px; background:#f3f6fb; color:var(--accent-700); font-weight:700; font-size:16px; cursor:pointer; }
+  .filepick:focus-within { outline:3px solid var(--accent); outline-offset:2px; }
+  .filepick.off { opacity:.5; cursor:default; }
   .note { color:var(--muted); font-size:13px; margin-top:10px; }
   details.upload > summary { cursor:pointer; font-weight:800; font-size:17px; color:#14305c; padding:2px 0; }
   details.upload[open] > summary { margin-bottom:12px; }
   .hide { display:none !important; }
-  @media (max-width:600px) { th.hide-sm, td.hide-sm { display:none; } }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  @media (max-width:820px) { .pickbar { bottom:calc(88px + env(safe-area-inset-bottom,0px)); } }
+  /* 폰: 한 자료를 두 줄로 — 선택 칸 | 이름·크기 / 버튼 */
+  @media (max-width:600px) {
+    thead { display:none; }
+    table, tbody { display:block; }
+    tbody tr { display:grid; grid-template-columns:44px 1fr; column-gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+    tbody td { display:block; border:0; padding:0; }
+    tbody td.pick { grid-row:1 / span 2; }
+    tbody td.act { grid-column:2; display:flex; gap:6px; padding-top:8px; text-align:left; }
+    tbody td.hide-sm { display:none; }
+    .rowmeta { display:block; }
+    .pickbar b { flex-basis:100%; }
+    .pickbar button { flex:1; }
+  }
 </style>
 </head>
 <body>
 <main>
   <div class="mark">작은도서관 운영위원회</div>
   <h1>자료실</h1>
-  <p class="sub">로그인한 승인 위원만 볼 수 있는 자료예요. 외부에 공유하지 말아 주세요. 운영위원은 누구나 올릴 수 있고, 지우기는 본인이 올린 자료만 해요(관리자는 모두).</p>
+  <p class="sub">로그인한 승인 위원만 볼 수 있는 자료예요. 외부에 공유하지 말아 주세요. 운영위원은 누구나 올릴 수 있고, 지우기는 본인이 올린 자료만 해요(관리자는 모두).<br>여러 자료를 선택하면 컴퓨터에서는 압축파일로 한 번에 받고, 휴대폰에서는 카톡·메일로 보낼 수 있어요.</p>
 
   <section class="card">
+    <div id="list" class="hide">
+    <label class="all"><input type="checkbox" id="pick-all"> 전체 선택</label>
     <table>
-      <thead><tr><th>자료</th><th class="num hide-sm">크기</th><th class="hide-sm">올린 날</th><th class="num"></th></tr></thead>
+      <thead><tr><th><span class="vh">선택</span></th><th>자료</th><th class="num hide-sm">크기</th><th class="hide-sm">올린 날</th><th class="num"></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <div id="pickbar" class="pickbar hide"><b id="pick-count" role="status"></b><button type="button" id="pick-send">받기 · 보내기</button><button type="button" class="plain" id="pick-clear">선택 해제</button></div>
+    </div>
     <div id="empty" class="empty hide">아직 올라온 자료가 없어요. 아래의 [+ 링크 올리기]나 [+ 파일 올리기]로 첫 자료를 올려 보세요.</div>
     <div id="msg" class="msg" role="status"></div>
   </section>
@@ -64,120 +108,33 @@
 
   <details class="card upload hide" id="admin-box">
     <summary>+ 파일 올리기</summary>
-    <label for="f-title">화면에 보일 이름 (비워 두면 파일 이름)</label>
+    <label id="f-pick" class="filepick">파일 고르기<input id="f-file" type="file" multiple class="vh"></label>
+    <div class="note" style="margin:0 0 8px">여러 개를 한 번에 고를 수 있고, 한 번 더 눌러 더 담을 수도 있어요.</div>
+    <ul id="f-list"></ul>
+    <label for="f-title">화면에 보일 이름 (파일 1개일 때만, 비워 두면 파일 이름)</label>
     <input id="f-title" type="text" maxlength="80">
-    <input id="f-file" type="file">
     <div><button id="btn-up" type="button">올리기</button></div>
+    <div id="up-status" class="msg" role="status"></div>
     <div class="note">파일당 20MB까지 올릴 수 있어요. 올린 파일은 비공개 저장소에 보관됩니다.</div>
   </details>
 </main>
 
-<script>
-(function () {
-  var BUCKET = "committee-docs";
-  var rowsEl = document.getElementById("rows");
-  var emptyEl = document.getElementById("empty");
-  var msgEl = document.getElementById("msg");
+<dialog id="send">
+  <div class="dlg">
+    <h3>자료 받기 · 보내기</h3>
+    <ul id="s-list"></ul>
+    <div id="s-status" class="msg" role="status"></div>
+    <div class="note" id="s-hint"></div>
+    <div class="note">보낸 파일은 받은 사람이 계속 가지고 있게 돼요. 위원이 아닌 사람에게는 보내지 마세요.</div>
+    <div class="sbtns">
+      <button type="button" id="s-share">카톡·메일 등으로 보내기</button>
+      <button type="button" class="plain" id="s-save">내 기기에 받기</button>
+      <button type="button" class="plain" id="s-close">닫기</button>
+    </div>
+  </div>
+</dialog>
 
-  function show(text, kind) { msgEl.textContent = text; msgEl.className = "msg " + (kind || "err"); }
-  function clear() { msgEl.className = "msg"; msgEl.textContent = ""; }
-  function fmtSize(n) {
-    if (n < 1024) return n + " B";
-    if (n < 1048576) return (n / 1024).toFixed(0) + " KB";
-    return (n / 1048576).toFixed(1) + " MB";
-  }
-  function fmtDate(s) { return s ? String(s).slice(0, 10) : ""; }
-  function safeExt(name) {
-    var m = /\.([A-Za-z0-9]{1,8})$/.exec(name || "");
-    return m ? "." + m[1].toLowerCase() : "";
-  }
-
-  window.whenAuthed.then(function (me) {
-    var client = Auth.client;
-    var isAdmin = me.can("docs_upload");
-    if (isAdmin) { document.getElementById("admin-box").classList.remove("hide"); document.getElementById("link-box").classList.remove("hide"); }
-
-    async function load() {
-      var r = await client.from("documents").select("id,path,title,orig_name,size_bytes,created_at,url,uploaded_by").order("created_at", { ascending: false });
-      rowsEl.textContent = "";
-      if (r.error) { show("목록을 불러오지 못했어요. " + plainError(r.error)); return; }
-      emptyEl.classList.toggle("hide", r.data.length > 0);
-      rowsEl.closest("table").classList.toggle("hide", r.data.length === 0);   // 자료가 없으면 빈 표 머리글은 숨겨요
-      r.data.forEach(function (d) {
-        var tr = document.createElement("tr");
-        var td1 = document.createElement("td"); td1.textContent = d.title || d.orig_name || d.url;
-        if (d.url) {
-          var host = ""; try { host = new URL(d.url).host; } catch (e) {}
-          var sm = document.createElement("div"); sm.style.cssText = "font-size:13px;color:#6c6b69;word-break:break-all"; sm.textContent = "링크 · " + host; td1.appendChild(sm);
-        }
-        var td2 = document.createElement("td"); td2.className = "num hide-sm"; td2.textContent = d.url ? "링크" : fmtSize(d.size_bytes || 0);
-        var td3 = document.createElement("td"); td3.className = "hide-sm"; td3.textContent = fmtDate(d.created_at);
-        var td4 = document.createElement("td"); td4.className = "num";
-        var dl = document.createElement("button"); dl.type = "button"; dl.textContent = d.url ? "열기" : "다운로드";
-        dl.onclick = d.url ? function () { window.open(d.url, "_blank", "noopener,noreferrer"); } : async function () {
-          clear(); dl.disabled = true;
-          var s = await client.storage.from(BUCKET).createSignedUrl(d.path, 60, { download: d.orig_name });
-          dl.disabled = false;
-          if (s.error || !s.data) { show("다운로드 주소를 만들지 못했어요. " + (s.error ? plainError(s.error) : "잠시 후 다시 시도해 주세요.")); return; }
-          location.href = s.data.signedUrl;
-        };
-        td4.appendChild(dl);
-        if (me.role === "admin" || (isAdmin && d.uploaded_by === me.id)) {
-          var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "삭제"; del.style.marginLeft = "6px";
-          del.onclick = async function () {
-            if (!(await askBox("'" + (d.title || d.orig_name) + "' 자료를 삭제할까요? 되돌릴 수 없어요.", "삭제"))) return;
-            clear();
-            var rm = d.path ? await client.storage.from(BUCKET).remove([d.path]) : {};
-            if (rm.error) { show("삭제하지 못했어요. " + plainError(rm.error)); return; }
-            var dr = await client.from("documents").delete().eq("id", d.id);
-            if (dr.error) { show("목록에서 지우지 못했어요. " + plainError(dr.error)); return; }
-            show("삭제했어요.", "ok"); load();
-          };
-          td4.appendChild(del);
-        }
-        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
-        rowsEl.appendChild(tr);
-      });
-    }
-
-    var up = document.getElementById("btn-up");
-    up.onclick = async function () {
-      clear();
-      var f = document.getElementById("f-file").files[0];
-      if (!f) { show("올릴 파일을 먼저 선택해 주세요."); return; }
-      if (f.size > 20971520) { show("파일이 20MB보다 커요."); return; }
-      up.disabled = true;
-      var key = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + safeExt(f.name);
-      var u = await client.storage.from(BUCKET).upload(key, f, { contentType: f.type || "application/octet-stream", upsert: false });
-      if (u.error) { up.disabled = false; show("올리지 못했어요. " + plainError(u.error)); return; }
-      var title = document.getElementById("f-title").value.trim() || f.name;
-      var ins = await client.from("documents").insert({ path: key, title: title, orig_name: f.name, size_bytes: f.size });
-      up.disabled = false;
-      if (ins.error) {
-        await client.storage.from(BUCKET).remove([key]);
-        show("목록에 등록하지 못했어요. " + plainError(ins.error)); return;
-      }
-      document.getElementById("f-file").value = ""; document.getElementById("f-title").value = "";
-      show("올렸어요.", "ok"); load();
-    };
-
-    var lb = document.getElementById("btn-link");
-    lb.onclick = async function () {
-      clear();
-      var url = document.getElementById("l-url").value.trim(), title = document.getElementById("l-title").value.trim();
-      if (!/^https?:\/\/[^\s]+$/i.test(url)) { show("주소는 http:// 또는 https:// 로 시작해야 해요."); return; }
-      if (!title) { show("화면에 보일 이름을 적어 주세요."); return; }
-      lb.disabled = true;
-      var ins = await client.from("documents").insert({ url: url, title: title, orig_name: "", size_bytes: 0 });
-      lb.disabled = false;
-      if (ins.error) { show("링크를 올리지 못했어요. " + plainError(ins.error)); return; }
-      document.getElementById("l-url").value = ""; document.getElementById("l-title").value = "";
-      show("링크를 올렸어요.", "ok"); load();
-    };
-
-    load();
-  });
-})();
-</script>
+<script src="zip.js?v=1"></script>
+<script src="documents.js?v=1"></script>
 </body>
 </html>

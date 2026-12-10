@@ -51,6 +51,7 @@ window.whenAuthed.then(async function (me) {
     qa.appendChild(h('button', { type: 'button', onclick: function () { if (openCalHook) openCalHook(); } }, ico("cal"), '일정 추가'));
     qa.appendChild(h('a', { href: 'poll.html' }, ico("vote"), '날짜 투표'));
   }
+  qa.appendChild(h('a', { href: 'wishlist.html' }, ico("vote"), '희망 도서'));
   qa.appendChild(h('a', { href: 'shifts.html' }, ico("clock"), '근무표'));
   app.appendChild(qa);
 

@@ -90,7 +90,7 @@
       { name: "회의·공지", short: "회의·공지", items: [["공지", "notices.html"], ["회의 일정", "schedule.html"], ["날짜 투표", "poll.html"], ["회의록", "minutes.html"]] },
       { name: "업무·근무", short: "업무·근무", items: work },
       { name: "회계", short: "회계", items: [["예산·지출", "budget.html"], ["감사 보고서", "audit.html"]] },
-      { name: "자료", short: "자료", items: [["회칙·세칙", "rules.html"], ["자료실", "documents.html"]] },
+      { name: "자료", short: "자료", items: [["회칙·세칙", "rules.html"], ["자료실", "documents.html"], ["구입 희망 도서", "wishlist.html"]] },
       { name: "내 정보·관리", short: "내 정보", items: mine }
     ];
   }
